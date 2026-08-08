@@ -9,8 +9,9 @@ import { tiltAxis } from '../src/input/steering/TiltSteering';
  * Convention: a positive result means "steer right".
  */
 describe('tilt axis', () => {
-  // In landscape at 90°, rolling the phone left produces a POSITIVE beta.
-  const ROLLED_LEFT_BETA = 20;
+  // Established on a real device: in landscape at 90°, rolling the phone to the
+  // left reports a NEGATIVE beta.
+  const ROLLED_LEFT_BETA = -20;
 
   it('steers left when the phone is tilted left (landscape 90°)', () => {
     expect(tiltAxis(ROLLED_LEFT_BETA, 0, 90)).toBeLessThan(0);

@@ -139,15 +139,17 @@ export class TiltSteering implements SteeringController {
  * orientations, because the phone is physically the other way up. In portrait
  * the race is paused anyway, but `gamma` keeps the calibration panel alive.
  *
- * Extracted and exported purely so the sign is pinned by a test: it was wrong
- * on the first attempt (tilting left steered right), and that is not something
- * a headless test environment can catch by accident.
+ * Positive result means "steer right", matching every other input scheme.
  *
- * Positive result means "steer right".
+ * The signs were established on a real device rather than derived: at screen
+ * angle 90 a leftward roll reports a NEGATIVE beta, which is already "steer
+ * left", so it maps straight through. Extracted and exported purely so a test
+ * can pin that down — a headless environment has no sensors and cannot catch
+ * an inverted axis on its own.
  */
 export function tiltAxis(beta: number, gamma: number, screenAngleDeg: number): number {
-  if (screenAngleDeg === 90) return -beta;
-  if (screenAngleDeg === 270) return beta;
+  if (screenAngleDeg === 90) return beta;
+  if (screenAngleDeg === 270) return -beta;
   return gamma;
 }
 

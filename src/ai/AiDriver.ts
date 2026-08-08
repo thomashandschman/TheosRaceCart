@@ -92,7 +92,9 @@ export class AiDriver {
     this.mistakeTimer -= dt;
     if (this.mistakeTimer <= 0) this.steerNoise *= Math.exp(-3 * dt);
 
-    inp.steer = clamp(error * 1.9 * A.steerSkill, -1, 1);
+    // Negated because `steer > 0` means right, while a positive yaw error
+    // means the target is to the left (see the note in vehicleStep).
+    inp.steer = clamp(-error * 1.9 * A.steerSkill, -1, 1);
 
     /* ---------------------------------------------------------- throttle --- */
 
