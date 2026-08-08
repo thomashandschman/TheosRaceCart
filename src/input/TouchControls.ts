@@ -1,10 +1,10 @@
 /**
- * Touch controls: the action buttons on the right, plus a pluggable steering
- * scheme on the left (see `steering/`).
+ * Touch controls: the drive lever and the action buttons on one side, plus a
+ * pluggable steering scheme on the other (see `steering/` and `DriveLever`).
  *
  * The two failure modes this is built to survive:
  *
- * 1. A stuck button. If a finger slides off the gas, `pointerup` fires
+ * 1. A stuck control. If a finger slides off a button, `pointerup` fires
  *    elsewhere and the button latches on forever — the car drives into a wall
  *    for good, which is the single most enraging failure mode for a
  *    seven-year-old. Hence pointer capture plus release on `pointerup` AND
@@ -12,14 +12,13 @@
  *    theoretical on iOS: the system fires it for gesture takeover, a call or Siri.
  *
  * 2. Steering being stolen by a button press. Every control captures its own
- *    pointer, so throttle and steering genuinely work at the same time.
+ *    pointer, so driving and steering genuinely work at the same time.
  */
+import { DriveLever, type DriveLeverElements } from './DriveLever';
 import type { InputState } from '../physics/types';
 import { createSteering, type SteeringElements, type SteeringHandle, type SteeringMode } from './steering';
 
 export interface TouchButtons {
-  gas: HTMLElement;
-  brake: HTMLElement;
   jump: HTMLElement;
   attack: HTMLElement;
   mega: HTMLElement;
@@ -27,6 +26,7 @@ export interface TouchButtons {
 
 export class TouchControls {
   private steering: SteeringHandle;
+  private readonly drive: DriveLever;
   private jumpEdge = false;
   private attackEdge = false;
   private megaEdge = false;
@@ -37,15 +37,11 @@ export class TouchControls {
     private readonly steeringEls: SteeringElements,
     mode: SteeringMode,
     buttons: TouchButtons,
+    driveEls: DriveLeverElements,
   ) {
     this.steering = createSteering(mode, state, steeringEls);
+    this.drive = new DriveLever(state, driveEls.zone, driveEls.knob);
 
-    this.bindButton(buttons.gas, (down) => {
-      this.state.throttle = down ? 1 : 0;
-    });
-    this.bindButton(buttons.brake, (down) => {
-      this.state.brake = down ? 1 : 0;
-    });
     this.bindButton(buttons.jump, (down) => {
       this.state.jumpHeld = down;
       if (down) this.jumpEdge = true;
@@ -85,6 +81,19 @@ export class TouchControls {
     return this.steering.controller.blocked?.() ?? false;
   }
 
+  /** True when the active scheme has a neutral pose that can be re-zeroed. */
+  canCalibrateSteering(): boolean {
+    return typeof this.steering.controller.calibrate === 'function';
+  }
+
+  /**
+   * Takes the pose the phone is being held in right now as straight ahead.
+   * Deliberately NOT wired to anything inside the race — see steering/index.ts.
+   */
+  calibrateSteering(): void {
+    this.steering.controller.calibrate?.();
+  }
+
   /**
    * Drops every held control. Pausing from the HUD has to do this, or the
    * finger that was on the gas is still on it when the race resumes.
@@ -100,6 +109,7 @@ export class TouchControls {
   private readonly releaseAll = (): void => {
     for (const release of this.releasers) release();
     this.steering.controller.release();
+    this.drive.release();
   };
 
   private bindButton(el: HTMLElement, onChange: (down: boolean) => void): void {
@@ -140,6 +150,7 @@ export class TouchControls {
   /** Call once per rendered frame with a variable dt. */
   update(dt: number): void {
     this.steering.controller.update(dt);
+    this.drive.update(dt);
   }
 
   /**
@@ -167,5 +178,6 @@ export class TouchControls {
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.releaseAll();
     this.steering.dispose();
+    this.drive.dispose();
   }
 }

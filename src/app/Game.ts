@@ -87,18 +87,21 @@ export function startGame(options: GameOptions): GameContext {
     rightButton: el('btn-right'),
     dragZone: el('steer-drag'),
     dragKnob: el('steer-drag-knob'),
-    tiltPanel: el('steer-tilt'),
     tiltButton: el('btn-tilt-permission'),
     tiltStatus: el('steer-tilt-status'),
   };
 
-  const touch = new TouchControls(input, steeringEls, loadSteeringMode(), {
-    gas: el('btn-gas'),
-    brake: el('btn-brake'),
-    jump: el('btn-jump'),
-    attack: el('btn-attack'),
-    mega: el('btn-mega'),
-  });
+  const touch = new TouchControls(
+    input,
+    steeringEls,
+    loadSteeringMode(),
+    {
+      jump: el('btn-jump'),
+      attack: el('btn-attack'),
+      mega: el('btn-mega'),
+    },
+    { zone: el('drive'), knob: el('drive-knob') },
+  );
   const keyboard = attachKeyboard(input);
 
   const ctx: GameContext = {
@@ -145,9 +148,10 @@ export function startGame(options: GameOptions): GameContext {
     },
     render(alpha, dt) {
       machine.flush();
-      // Touch first, keyboard second: the wheel writes `steer` unconditionally
-      // (it has to, to auto-centre), so the keyboard has to get the last word
-      // when it is being used. On a phone `keyboard.active()` is never true.
+      // Touch first, keyboard second: the touch schemes write `steer`,
+      // `throttle` and `brake` unconditionally (they have to, to spring back to
+      // neutral), so the keyboard has to get the last word when it is being
+      // used. On a phone `keyboard.active()` is never true.
       touch.update(dt);
       keyboard.update(dt);
       machine.update(alpha, dt);

@@ -23,7 +23,7 @@
   /* --- glass ---------------------------------------------------------------
      Three stacked gradients that turn a flat disc into a blown bubble. Kept in
      one custom property so every control shares the identical light rig: the
-     highlight must sit in the same place on GAS as on ◀, or they stop reading
+     highlight must sit in the same place on SPRUNG as on ◀, or they stop reading
      as the same material. Variants only override --tint / --glow.
 
      Order matters (first layer paints on top):
@@ -63,9 +63,12 @@
   pointer-events: none;
 }
 
+/* #steer-tilt is deliberately NOT in this list: it is a status panel, not a
+   control, so it inherits #hud's pointer-events:none and a stray thumb falls
+   through it. Its permission button is a `#hud button` and stays live. */
 #hud button,
-#steer-drag,
-#steer-tilt {
+#drive,
+#steer-drag {
   pointer-events: auto;
   touch-action: none;
   -webkit-user-select: none;
@@ -418,6 +421,32 @@
   flex-direction: column;
 }
 
+/* --- tilt mode: everything on the left ------------------------------------
+   With tilt steering the phone IS the wheel, so the hand holding it needs no
+   on-screen control - but BOTH thumbs were still expected on opposite corners,
+   which is exactly the grip that makes tilting awkward. So: the drive lever and
+   every action button move under the left thumb, and the tilt panel (permission
+   plus tap-to-recentre) takes the right, where the tilting hand already is.
+
+   Pure CSS, driven by the class the steering factory already sets on #steer -
+   #pad is a later sibling, so `~` reaches it with no extra JS. */
+#steer.steer-mode-tilt {
+  left: auto;
+  right: max(12px, calc(var(--sa-r) + 10px));
+}
+
+#steer.steer-mode-tilt ~ #pad {
+  right: auto;
+  left: max(12px, calc(var(--sa-l) + 10px));
+  /* Mirrored, so the lever still sits at the outer edge under the thumb and
+     the rarely-used extras stay furthest in. */
+  flex-direction: row-reverse;
+}
+
+#steer.steer-mode-tilt ~ #pad #pad-main {
+  flex-direction: row-reverse;
+}
+
 .gbtn {
   /* Variants set these two and nothing else about the material. */
   --tint: rgba(255, 255, 255, 0.2);
@@ -467,6 +496,7 @@
    though the canvas underneath repaints constantly. */
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .gbtn,
+  #drive,
   #steer-drag,
   #steer-tilt {
     -webkit-backdrop-filter: blur(12px) saturate(1.5);
@@ -479,6 +509,7 @@
    keep only the shaping. */
 @media (prefers-reduced-transparency: reduce) {
   .gbtn,
+  #drive,
   #steer-drag,
   #steer-tilt {
     -webkit-backdrop-filter: none;
@@ -487,11 +518,13 @@
   .gbtn {
     --tint: #2b6b8c;
   }
-  .gas {
-    --tint: var(--green);
+  #drive {
+    /* Solid green-to-red, so which end does what survives without the glass. */
+    background-image: linear-gradient(180deg, var(--green) 0%, #17323f 50%, var(--red) 100%);
   }
-  .brake {
-    --tint: var(--red);
+  #drive-knob {
+    background-color: #f2f6f8;
+    background-image: none;
   }
   .jump {
     --tint: var(--sky);
@@ -517,18 +550,6 @@
 }
 
 /* Apple says 44pt. This is a moving vehicle and small hands, so: bigger. */
-.gas {
-  width: 21vh;
-  height: 21vh;
-  min-width: 96px;
-  min-height: 96px;
-  max-width: 132px;
-  max-height: 132px;
-  --tint: rgba(23, 177, 43, 0.58);
-  --glow: rgba(23, 177, 43, 0.55);
-}
-
-.brake,
 .jump {
   width: 15vh;
   height: 15vh;
@@ -536,14 +557,6 @@
   min-height: 80px;
   max-width: 104px;
   max-height: 104px;
-}
-
-.brake {
-  --tint: rgba(203, 15, 19, 0.58);
-  --glow: rgba(203, 15, 19, 0.55);
-}
-
-.jump {
   --tint: rgba(30, 120, 255, 0.55);
   --glow: rgba(30, 120, 255, 0.5);
 }
@@ -612,6 +625,117 @@
     transform: scale(1.09);
     filter: brightness(1.35);
   }
+}
+
+/* ------------------------------------------------------- drive lever ---- */
+
+/* One tall slab instead of a gas and a brake button. Green at the top, red at
+   the bottom: the old colour language survives the merge, so a kid who knew
+   the two buttons already knows which end of the lever is which.
+
+   Tall and narrow because the gesture is vertical - same reasoning as the wide,
+   shallow drag pad, whose gesture is horizontal. */
+#drive {
+  position: relative;
+  width: clamp(78px, 13vh, 104px);
+  height: clamp(154px, 35vh, 232px);
+  border-radius: 999px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(5px, 1.1vh, 10px) 0;
+
+  background-color: rgba(0, 57, 82, 0.3);
+  background-image:
+    var(--glass-sheen),
+    linear-gradient(
+      180deg,
+      rgba(23, 177, 43, 0.55) 0%,
+      rgba(23, 177, 43, 0.1) 34%,
+      rgba(0, 0, 0, 0.16) 50%,
+      rgba(203, 15, 19, 0.1) 66%,
+      rgba(203, 15, 19, 0.5) 100%
+    );
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.6),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.24),
+    0 10px 20px -6px rgba(0, 0, 0, 0.5),
+    0 0 26px -6px rgba(255, 255, 255, 0.28);
+}
+
+/* Which way it is being pushed, echoed in the halo. Deliberately not a scale
+   or a translate: the slab must not move under a thumb that is steering by it. */
+#drive.fwd {
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.6),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.32),
+    0 10px 20px -6px rgba(0, 0, 0, 0.5),
+    0 0 30px -4px rgba(23, 177, 43, 0.6);
+}
+
+#drive.rev {
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.6),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.32),
+    0 10px 20px -6px rgba(0, 0, 0, 0.5),
+    0 0 30px -4px rgba(203, 15, 19, 0.6);
+}
+
+.drive-label {
+  font-size: clamp(9px, 1.5vh, 13px);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: 0.4px;
+  text-align: center;
+  opacity: 0.9;
+  /* The knob slides over the labels, so they must not eat its pointer events -
+     the whole slab is one target. */
+  pointer-events: none;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.6),
+    0 0 10px rgba(0, 0, 0, 0.4);
+}
+
+/* The knob: same bubble material as the buttons, so it reads as the thing you
+   are actually holding. */
+#drive-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: clamp(50px, 8.6vh, 70px);
+  height: clamp(50px, 8.6vh, 70px);
+  border-radius: 999px;
+  pointer-events: none;
+
+  background-color: rgba(255, 255, 255, 0.34);
+  background-image: var(--glass-sheen);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.85),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.4),
+    inset 0 -12px 20px -10px rgba(0, 0, 0, 0.45),
+    0 6px 14px -5px rgba(0, 0, 0, 0.5);
+
+  /* Set from JS, transform only -> stays on the compositor. The initial value
+     matters: without it the knob paints at the top-left corner for one frame. */
+  transform: translate(-50%, -50%);
+  will-change: transform;
+}
+
+/* A ring across the middle of the knob, so it reads as grippable and its
+   position is legible at a glance mid-corner. */
+#drive-knob::after {
+  content: '';
+  position: absolute;
+  left: 26%;
+  right: 26%;
+  top: 50%;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 /* ----------------------------------------------------------- screens ---- */

@@ -50,6 +50,17 @@ export const DEFAULT_TUNING = {
     tiltDeadzone: 0.08,
     /** Accelerometers are noisy; this is what stops it feeling twitchy. */
     tiltSmoothing: 12,
+
+    /** Drive lever: fraction of the travel around the middle that does nothing,
+     *  so a thumb resting near neutral does not creep the car forward. */
+    driveDeadzone: 0.12,
+    /** Drive lever: fraction of the travel at which the throttle is already
+     *  wide open. Below 1 on purpose — the lever stays analog, but shoving it
+     *  forward always gives everything rather than needing a precise end stop. */
+    driveFullThrow: 0.72,
+    /** Drive lever: how fast it springs back to neutral once let go, per
+     *  second. Fast: letting go has to mean the car stops driving. */
+    driveReturn: 18,
   },
 
   car: {
