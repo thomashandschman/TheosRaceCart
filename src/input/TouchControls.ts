@@ -85,6 +85,14 @@ export class TouchControls {
     return this.steering.controller.blocked?.() ?? false;
   }
 
+  /**
+   * Drops every held control. Pausing from the HUD has to do this, or the
+   * finger that was on the gas is still on it when the race resumes.
+   */
+  release(): void {
+    this.releaseAll();
+  }
+
   private readonly onVisibility = (): void => {
     if (document.hidden) this.releaseAll();
   };

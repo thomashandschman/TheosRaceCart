@@ -1,9 +1,10 @@
 import { formatTime } from '../../core/math';
-import { bigButton, createScreen, heading, subheading, type ScreenHandle } from '../../ui/screens';
+import { bigButton, createScreen, heading, row, subheading, type ScreenHandle } from '../../ui/screens';
 import type { GameContext } from '../Game';
 import type { GameState } from '../StateMachine';
 import { CarSelectState } from './CarSelectState';
 import { RaceState } from './RaceState';
+import { TrackSelectState } from './TrackSelectState';
 
 export interface RaceResult {
   nameDe: string;
@@ -73,12 +74,21 @@ export class ResultsState implements GameState {
       bigButton('NOCHMAL FAHREN', () => {
         this.ctx.go((c) => new RaceState(c));
       }),
-      bigButton(
-        'Anderes Auto',
-        () => {
-          this.ctx.go((c) => new CarSelectState(c));
-        },
-        true,
+      row(
+        bigButton(
+          'Anderes Auto',
+          () => {
+            this.ctx.go((c) => new CarSelectState(c));
+          },
+          true,
+        ),
+        bigButton(
+          'Andere Strecke',
+          () => {
+            this.ctx.go((c) => new TrackSelectState(c));
+          },
+          true,
+        ),
       ),
     );
   }

@@ -40,7 +40,11 @@ export function createRenderer(canvas: HTMLCanvasElement, dprCap: number): Rende
   renderer.shadowMap.enabled = false;
   attachRenderer(renderer);
 
-  const camera = new PerspectiveCamera(62, 1, 0.3, 320);
+  // Far plane has to swallow the whole backdrop disc (700 m, camera-relative),
+  // or the horizon gets sliced off. Near moves out to 0.5 to buy back some of
+  // the depth precision that costs — nothing is ever drawn closer than the
+  // player's own car, which the chase camera keeps metres away.
+  const camera = new PerspectiveCamera(62, 1, 0.5, 900);
 
   let cap = dprCap;
   let contextLost = false;

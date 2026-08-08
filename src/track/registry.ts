@@ -10,7 +10,11 @@ const modules = import.meta.glob<{ default: TrackDef }>('./tracks/*.ts', { eager
 
 export const TRACKS: TrackDef[] = Object.values(modules)
   .map((m) => m.default)
-  .sort((a, b) => a.id.localeCompare(b.id));
+  .sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.id.localeCompare(b.id));
+
+export function hasTrack(id: string): boolean {
+  return TRACKS.some((t) => t.id === id);
+}
 
 export function getTrack(id: string): TrackDef {
   const def = TRACKS.find((t) => t.id === id) ?? TRACKS[0];

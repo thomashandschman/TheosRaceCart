@@ -12,6 +12,16 @@ export interface GeometryPart {
   matrix?: Matrix4;
   /** Baked into a vertex-colour attribute, so one material covers the whole prop. */
   color?: number;
+  /**
+   * Replaces every normal with this fixed direction.
+   *
+   * The use case is things that must not be shaded like solid objects — a cloud
+   * with real normals gets its underside lit by the hemisphere light's GROUND
+   * colour and comes out green. Pointing every normal at the sky makes the
+   * whole puff read as bright and lit from above, with no second material and
+   * therefore no second draw call.
+   */
+  normal?: [number, number, number];
 }
 
 /**
@@ -28,7 +38,7 @@ export function mergeParts(parts: GeometryPart[]): BufferGeometry {
     if (geo !== part.geometry) part.geometry.dispose();
     if (!geo.getAttribute('normal')) geo.computeVertexNormals();
     vertexCount += geo.getAttribute('position').count;
-    return { geo, matrix: part.matrix, color: part.color ?? 0xffffff };
+    return { geo, matrix: part.matrix, color: part.color ?? 0xffffff, normal: part.normal };
   });
 
   const positions = new Float32Array(vertexCount * 3);
@@ -36,7 +46,7 @@ export function mergeParts(parts: GeometryPart[]): BufferGeometry {
   const colors = new Float32Array(vertexCount * 3);
 
   let offset = 0;
-  for (const { geo, matrix, color } of prepared) {
+  for (const { geo, matrix, color, normal: fixedNormal } of prepared) {
     const pos = geo.getAttribute('position');
     const nrm = geo.getAttribute('normal');
     const count = pos.count;
@@ -72,6 +82,12 @@ export function mergeParts(parts: GeometryPart[]): BufferGeometry {
         nx = ax / len;
         ny = ay / len;
         nz = az / len;
+      }
+
+      if (fixedNormal) {
+        nx = fixedNormal[0];
+        ny = fixedNormal[1];
+        nz = fixedNormal[2];
       }
 
       const j = (offset + i) * 3;

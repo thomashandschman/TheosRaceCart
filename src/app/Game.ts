@@ -22,6 +22,7 @@ import { watchOrientation } from '../pwa/ios';
 import { createHud, type HudHandle } from '../ui/hud';
 import type { DifficultyId } from '../config/difficulty';
 import type { ElementId } from '../vehicles/VehicleDef';
+import { loadDifficulty, loadTrackId, loadVehicleId } from './prefs';
 import { StateMachine, type GameState } from './StateMachine';
 import { MenuState } from './states/MenuState';
 
@@ -112,7 +113,11 @@ export function startGame(options: GameOptions): GameContext {
     machine,
     perf,
     loop: undefined as unknown as LoopHandle, // assigned just below
-    session: { vehicleId: 'lightning', difficulty: 'mittel', trackId: 'jungle01' },
+    session: {
+      vehicleId: loadVehicleId(),
+      difficulty: loadDifficulty(),
+      trackId: loadTrackId(),
+    },
     devFlag: options.devFlag,
     cheat: options.cheat,
     portrait: false,
