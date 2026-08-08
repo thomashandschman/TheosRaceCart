@@ -1,0 +1,38 @@
+name: CI
+
+# Deliberately separate from the Pages deploy: the deploy depends on a one-time
+# repository setting (Settings -> Pages -> Source: GitHub Actions) and on the
+# github-pages environment allowing this branch. Keeping them apart means the
+# code signal stays honest even while the deploy is still being set up.
+
+on:
+  push:
+    branches:
+      - main
+      - 'claude/**'
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - run: npm ci
+
+      # Physics and track maths: no browser needed, because src/physics and
+      # src/config deliberately import nothing from three.
+      - run: npm run test
+
+      # tsc --noEmit && vite build
+      - run: npm run build

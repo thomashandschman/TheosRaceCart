@@ -1,5 +1,15 @@
 name: Deploy MEGA RACERS to Pages
 
+# ONE-TIME SETUP REQUIRED, and this workflow cannot do it itself:
+#   Repo -> Settings -> Pages -> Build and deployment -> Source: "GitHub Actions"
+# Until that is set, the deploy job is rejected by GitHub before any step runs.
+#
+# If the github-pages environment also restricts deployments to protected
+# branches, this feature branch has to be allowed there (Settings ->
+# Environments -> github-pages) or the pull request has to be merged first.
+#
+# Code correctness is checked by ci.yml, which does not depend on any of this.
+
 on:
   push:
     branches:
@@ -31,9 +41,7 @@ jobs:
       # Requires package-lock.json to be committed.
       - run: npm ci
 
-      - run: npm run test
-
-      # Runs `tsc --noEmit && vite build`; base is /TheosRaceCart/ for build.
+      # base is /TheosRaceCart/ for the production build.
       - run: npm run build
 
       # Pages serves the artifact as-is; no Jekyll, so _-prefixed files survive.
