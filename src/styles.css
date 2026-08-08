@@ -369,14 +369,18 @@
 
 /* --- tilt --- */
 
+/* Sized by its content, not a fixed slab. It used to be a control and needed a
+   thumb-sized target; now it is a status readout sitting in the middle of the
+   screen, so a 300x150 pane would park itself squarely over the player's own
+   car. Slim when it is one line of text, and it still grows when the permission
+   button has to appear. */
 #steer-tilt {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  width: min(42vw, 300px);
-  height: clamp(96px, 22vh, 150px);
-  border-radius: 28px;
+  gap: 6px;
+  max-width: min(52vw, 340px);
+  border-radius: 22px;
   background-color: rgba(0, 57, 82, 0.34);
   background-image: var(--glass-sheen);
   box-shadow:
@@ -385,7 +389,7 @@
     inset 0 -14px 22px -12px rgba(0, 0, 0, 0.5),
     0 10px 20px -8px rgba(0, 0, 0, 0.45);
   text-align: center;
-  padding: 8px;
+  padding: 8px 18px;
 }
 
 .steer-hint {
@@ -411,7 +415,7 @@
 }
 
 #pad-extra,
-#pad-main {
+#pad-actions {
   display: flex;
   align-items: flex-end;
   gap: clamp(8px, 1.6vh, 14px);
@@ -421,29 +425,36 @@
   flex-direction: column;
 }
 
-/* --- tilt mode: everything on the left ------------------------------------
-   With tilt steering the phone IS the wheel, so the hand holding it needs no
-   on-screen control - but BOTH thumbs were still expected on opposite corners,
-   which is exactly the grip that makes tilting awkward. So: the drive lever and
-   every action button move under the left thumb, and the tilt panel (permission
-   plus tap-to-recentre) takes the right, where the tilting hand already is.
+/* --- tilt mode: actions left, lever right ---------------------------------
+   With tilt steering the phone IS the wheel, so the left side is free and both
+   thumbs are otherwise crowded into one corner - exactly the grip that makes
+   tilting awkward. So the action buttons move over to the left thumb.
+
+   The LEVER does not move. It is the one control held for the whole race, and
+   it sitting in the same place in every steering mode is worth more than any
+   theoretical symmetry - switching schemes must not mean relearning where
+   "go" is.
+
+   #pad simply spans the full width and pushes its two groups apart. The tilt
+   panel, which is a status readout and no longer a control, goes to the middle
+   where nothing else lives.
 
    Pure CSS, driven by the class the steering factory already sets on #steer -
    #pad is a later sibling, so `~` reaches it with no extra JS. */
 #steer.steer-mode-tilt {
-  left: auto;
-  right: max(12px, calc(var(--sa-r) + 10px));
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
 }
 
 #steer.steer-mode-tilt ~ #pad {
-  right: auto;
   left: max(12px, calc(var(--sa-l) + 10px));
-  /* Mirrored, so the lever still sits at the outer edge under the thumb and
-     the rarely-used extras stay furthest in. */
-  flex-direction: row-reverse;
+  justify-content: space-between;
 }
 
-#steer.steer-mode-tilt ~ #pad #pad-main {
+/* Reversed on the left, so SPRUNG - the one that gets used - sits outermost
+   under the thumb and the rarely-touched extras stay further in. */
+#steer.steer-mode-tilt ~ #pad #pad-actions {
   flex-direction: row-reverse;
 }
 

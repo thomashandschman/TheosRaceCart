@@ -43,12 +43,14 @@ wird gemerkt.
 | Modus | So geht's | Wann sinnvoll |
 | --- | --- | --- |
 | **Tasten** (Standard) | Zwei große Pfeiltasten unten links, Fahrhebel rechts | Immer. Braucht kein Fingergeschick und keine Erlaubnis. |
-| **Neigen** | Handy kippen wie ein Lenkrad | Fühlt sich am meisten nach Autorennen an, lenkt fein dosierbar. |
+| **Neigen** | Handy kippen wie ein Lenkrad, Knöpfe links, Fahrhebel rechts | Fühlt sich am meisten nach Autorennen an, lenkt fein dosierbar. |
 | **Wischen** | Daumen links aufsetzen und seitlich ziehen, Fahrhebel rechts | Ebenfalls fein dosierbar, ohne Tasten im Bild. |
 
-Im **Neigen**-Modus lenkt das Handy selbst, also braucht die haltende Hand keinen Knopf:
-Fahrhebel, SPRUNG, ANGRIFF und MEGA rutschen komplett nach **links** unter den linken
-Daumen, das Neigungsfeld (Erlauben / Mitte neu setzen) liegt rechts.
+Im **Neigen**-Modus lenkt das Handy selbst, links wird also nichts gebraucht: **SPRUNG,
+ANGRIFF und MEGA rutschen nach links** unter den linken Daumen. Der **Fahrhebel bleibt
+rechts** — er wird das ganze Rennen über gehalten, und dass er in jedem Lenkmodus an
+derselben Stelle liegt, ist mehr wert als eine saubere Spiegelung. Das Neigungsfeld ist
+nur noch Anzeige und sitzt schmal in der Mitte unten.
 
 Zur **Neigungssteuerung**: iOS verlangt einmalig eine Erlaubnis — dafür erscheint im Spiel der
 Knopf „Neigung erlauben". Die **Mitte neu setzen** (falls man die Haltung ändert, aufrecht

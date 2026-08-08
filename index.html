@@ -148,28 +148,29 @@
         </div>
 
         <!--
-          ACTIONS: the drive lever plus the action buttons. Normally on the
-          right, opposite the steering. In TILT mode the phone itself steers, so
-          CSS moves this whole block to the left thumb and puts the tilt panel
-          on the right - see styles.css.
+          Two groups, kept deliberately separate: the ACTION buttons and the
+          drive lever. Normally both sit on the right, opposite the steering.
+          In TILT mode the phone itself steers, so CSS pushes the actions over
+          to the free left thumb and leaves the lever exactly where it always
+          is - see styles.css.
         -->
         <div id="pad">
-          <div id="pad-extra">
-            <button id="btn-mega" class="gbtn mega locked" type="button">MEGA</button>
-            <button id="btn-attack" class="gbtn attack locked" type="button">ANGRIFF</button>
-          </div>
-          <div id="pad-main">
-            <button id="btn-jump" class="gbtn jump" type="button">SPRUNG</button>
-
-            <!--
-              One lever instead of a gas and a brake button: push up to drive,
-              pull down to reverse, let go and the car does nothing.
-            -->
-            <div id="drive" aria-label="Fahren: hoch faehrt vorwaerts, runter rueckwaerts">
-              <span class="drive-label fwd">▲<br />VOR</span>
-              <div id="drive-knob"></div>
-              <span class="drive-label rev">ZURÜCK<br />▼</span>
+          <div id="pad-actions">
+            <div id="pad-extra">
+              <button id="btn-mega" class="gbtn mega locked" type="button">MEGA</button>
+              <button id="btn-attack" class="gbtn attack locked" type="button">ANGRIFF</button>
             </div>
+            <button id="btn-jump" class="gbtn jump" type="button">SPRUNG</button>
+          </div>
+
+          <!--
+            One lever instead of a gas and a brake button: push up to drive,
+            pull down to reverse, let go and the car does nothing.
+          -->
+          <div id="drive" aria-label="Fahren: hoch faehrt vorwaerts, runter rueckwaerts">
+            <span class="drive-label fwd">▲<br />VOR</span>
+            <div id="drive-knob"></div>
+            <span class="drive-label rev">ZURÜCK<br />▼</span>
           </div>
         </div>
       </div>

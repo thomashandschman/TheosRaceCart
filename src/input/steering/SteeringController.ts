@@ -36,8 +36,9 @@ export const STEERING_LABELS: Record<SteeringMode, string> = {
 
 export const STEERING_HINTS: Record<SteeringMode, string> = {
   buttons: 'Zwei große Pfeiltasten links, Fahrhebel rechts.',
-  // Nothing on screen steers, so everything else moves under the left thumb.
-  tilt: 'Handy kippen wie ein Lenkrad. Fahrhebel und Knöpfe wandern nach links.',
+  // Nothing on screen steers, so the buttons move over to the free left thumb.
+  // The lever stays put — it is the same place in every mode.
+  tilt: 'Handy kippen wie ein Lenkrad. Knöpfe links, Fahrhebel wie immer rechts.',
   drag: 'Daumen links aufsetzen und ziehen, Fahrhebel rechts.',
 };
 
