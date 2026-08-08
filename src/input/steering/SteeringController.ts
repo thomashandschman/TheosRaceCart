@@ -10,6 +10,13 @@
  */
 export type SteeringMode = 'buttons' | 'tilt' | 'drag';
 
+/**
+ * Sensor permission, for the schemes that need one. `needed` is the iOS 13+
+ * case: the sensor is silent until `requestPermission()` is called from inside
+ * a user gesture.
+ */
+export type SteeringPermission = 'unsupported' | 'needed' | 'granted' | 'denied';
+
 export interface SteeringController {
   readonly mode: SteeringMode;
   /** Variable-dt update, once per rendered frame. Writes `state.steer`. */
@@ -26,6 +33,10 @@ export interface SteeringController {
    * re-zero; the others report `undefined` so the UI can leave the option out.
    */
   calibrate?(): void;
+  /** Only tilt needs a sensor permission; the others report `undefined`. */
+  permission?(): SteeringPermission;
+  /** Must be called from inside a user gesture on iOS. */
+  requestPermission?(): Promise<void>;
 }
 
 export const STEERING_LABELS: Record<SteeringMode, string> = {
@@ -40,6 +51,18 @@ export const STEERING_HINTS: Record<SteeringMode, string> = {
   // The lever stays put — it is the same place in every mode.
   tilt: 'Handy kippen wie ein Lenkrad. Knöpfe links, Fahrhebel wie immer rechts.',
   drag: 'Daumen links aufsetzen und ziehen, Fahrhebel rechts.',
+};
+
+/**
+ * What the in-race panel says. Permission is asked for before the race now, so
+ * seeing `needed` in here means it was skipped or declined — hence the pointer
+ * at the pause menu rather than a button the thumb is already resting on.
+ */
+export const TILT_STATUS: Record<SteeringPermission, string> = {
+  granted: 'Handy kippen zum Lenken',
+  needed: 'Neigung ist nicht erlaubt — im Pause-Menü erlauben',
+  denied: 'Neigung wurde abgelehnt — in den Safari-Einstellungen erlauben',
+  unsupported: 'Dieses Gerät hat keinen Neigungssensor',
 };
 
 const MODE_KEY = 'megaracers.steering.v1';

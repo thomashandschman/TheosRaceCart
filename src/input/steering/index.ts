@@ -7,6 +7,7 @@ import { ButtonSteering } from './ButtonSteering';
 import { DragSteering } from './DragSteering';
 import {
   loadSteeringInvert,
+  TILT_STATUS,
   type SteeringController,
   type SteeringMode,
 } from './SteeringController';
@@ -19,7 +20,6 @@ export interface SteeringElements {
   rightButton: HTMLElement;
   dragZone: HTMLElement;
   dragKnob: HTMLElement;
-  tiltButton: HTMLElement;
   tiltStatus: HTMLElement;
 }
 
@@ -45,40 +45,19 @@ export function createSteering(
   } else if (mode === 'drag') {
     controller = new DragSteering(state, el.dragZone, el.dragKnob);
   } else {
-    const tilt = new TiltSteering(
+    // The panel is a status line and nothing else. Both of the things that used
+    // to live on it were fiddly mid-race jobs, and both moved somewhere calmer:
+    // permission is asked for on the car-select screen, before the countdown
+    // ever starts, and re-centring is in the pause menu. What stays is saying
+    // what is going on — on iOS the sensor is silent until permission is
+    // granted, and a silently dead control is the worst outcome for a kid.
+    controller = new TiltSteering(
       state,
       (permission) => {
-        // The panel has to say what is actually going on: on iOS the sensor is
-        // silent until permission is granted, and a silent dead control is the
-        // worst possible outcome for a kid.
-        el.tiltButton.classList.toggle('hidden', permission !== 'needed');
-        el.tiltStatus.textContent =
-          permission === 'granted'
-            ? 'Handy kippen zum Lenken'
-            : permission === 'needed'
-              ? 'Neigung muss einmal erlaubt werden'
-              : permission === 'denied'
-                ? 'Neigung wurde abgelehnt — in den Safari-Einstellungen erlauben'
-                : 'Dieses Gerät hat keinen Neigungssensor';
+        el.tiltStatus.textContent = TILT_STATUS[permission];
       },
       loadSteeringInvert(),
     );
-
-    const onTiltPermission = (e: Event) => {
-      e.preventDefault();
-      void tilt.requestPermission();
-    };
-    el.tiltButton.addEventListener('pointerup', onTiltPermission);
-    cleanups.push(() => el.tiltButton.removeEventListener('pointerup', onTiltPermission));
-
-    // Re-centring used to live here, as a tap on the panel. It does not any
-    // more: the panel sits exactly where the thumb rests, so mid-corner a
-    // brushed thumb would silently redefine "straight ahead" as whatever angle
-    // the phone happened to be at — the car then pulls to one side for the rest
-    // of the race and nothing on screen says why. It is in the pause menu
-    // instead, where re-centring is a deliberate act. See RaceState.
-
-    controller = tilt;
   }
 
   return {

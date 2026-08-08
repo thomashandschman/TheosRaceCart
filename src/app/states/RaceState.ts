@@ -310,28 +310,68 @@ export class RaceState implements GameState {
   }
 
   /**
-   * Re-centring the tilt steering. It lives here, and only here.
+   * Everything about the tilt steering that a player may need mid-session. Both
+   * of these used to sit on the in-race panel and both were wrong there:
    *
-   * It used to be a tap on the tilt panel during the race, which put it under
-   * the resting thumb: a brush mid-corner silently redefined "straight ahead"
-   * as whatever angle the phone was at, and the car pulled to one side for the
-   * rest of the race with nothing on screen to explain it. Pausing to do it
-   * costs a moment and is impossible to trigger by accident.
+   *  - Re-centring was a tap on the panel, i.e. under the resting thumb. A
+   *    brush mid-corner silently redefined "straight ahead" as whatever angle
+   *    the phone was at, and the car pulled to one side for the rest of the
+   *    race with nothing on screen to explain it.
+   *  - Permission put the iOS dialog on top of a running countdown. It is asked
+   *    for on the way in now (see CarSelectState); this is only the recovery
+   *    path for someone who declined or skipped it there.
    *
-   * Returns nothing at all for the schemes that have no neutral pose, so the
-   * pause menu does not grow an option that would do nothing.
+   * Pausing costs a moment and neither can be triggered by accident. Returns
+   * nothing at all for the schemes that have no neutral pose, so the pause menu
+   * never grows an option that would do nothing.
    */
   private buildTiltSettings(): HTMLElement[] {
     const ctx = this.ctx;
     if (!ctx.touch.canCalibrateSteering()) return [];
 
-    if (ctx.touch.steeringBlocked()) {
-      // No sensor readings yet, so there is no pose to take as centre. Saying
-      // so beats a button that appears to work and does nothing.
-      return [
+    const permission = ctx.touch.steeringPermission();
+
+    if (permission === 'needed') {
+      // The pause menu is a real user gesture, so this genuinely works here.
+      const ask = bigButton(
+        '📱 Neigung erlauben',
+        () => {
+          void ctx.touch.requestSteeringPermission().then(() => {
+            // Rebuild, so granting it turns this straight into the re-centre
+            // option rather than leaving a button that now does nothing.
+            if (this.pauseScreen) {
+              this.pauseScreen.el.querySelectorAll('.tilt-settings').forEach((n) => n.remove());
+              for (const element of this.buildTiltSettings()) this.pauseScreen.el.appendChild(element);
+            }
+          });
+        },
+        true,
+      );
+      return this.tagTiltSettings([
         subheading('Neigung'),
-        paragraph('Neigung ist noch nicht erlaubt — erst im Rennen auf „Neigung erlauben" tippen.'),
-      ];
+        paragraph('Die Neigungssteuerung braucht einmal deine Erlaubnis.'),
+        ask,
+      ]);
+    }
+
+    if (permission !== 'granted') {
+      return this.tagTiltSettings([
+        subheading('Neigung'),
+        paragraph(
+          permission === 'denied'
+            ? 'Neigung wurde abgelehnt. In den Safari-Einstellungen erlauben und die Seite neu laden.'
+            : 'Dieses Gerät hat keinen Neigungssensor.',
+        ),
+      ]);
+    }
+
+    if (ctx.touch.steeringBlocked()) {
+      // Permission is there but no reading has arrived, so there is no pose to
+      // take as centre. Saying so beats a button that appears to work.
+      return this.tagTiltSettings([
+        subheading('Neigung'),
+        paragraph('Warte einen Moment — der Neigungssensor liefert noch keine Werte.'),
+      ]);
     }
 
     const label = '🎯 Mitte neu setzen';
@@ -349,11 +389,17 @@ export class RaceState implements GameState {
       true,
     );
 
-    return [
+    return this.tagTiltSettings([
       subheading('Neigung'),
       paragraph('Halte das Handy so, wie du fahren willst, und tippe dann — das ist ab jetzt geradeaus.'),
       button,
-    ];
+    ]);
+  }
+
+  /** Marks the block so it can be swapped out in place after a permission ask. */
+  private tagTiltSettings(elements: HTMLElement[]): HTMLElement[] {
+    for (const element of elements) element.classList.add('tilt-settings');
+    return elements;
   }
 
   private closePause(): void {

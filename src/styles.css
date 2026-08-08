@@ -63,9 +63,9 @@
   pointer-events: none;
 }
 
-/* #steer-tilt is deliberately NOT in this list: it is a status panel, not a
-   control, so it inherits #hud's pointer-events:none and a stray thumb falls
-   through it. Its permission button is a `#hud button` and stays live. */
+/* #steer-tilt is deliberately NOT in this list: it is a status panel with no
+   controls left on it at all, so it inherits #hud's pointer-events:none and a
+   stray thumb falls straight through it. */
 #hud button,
 #drive,
 #steer-drag {
@@ -398,10 +398,6 @@
   opacity: 0.8;
 }
 
-.steer-hint.small {
-  font-size: clamp(9px, 1.4vh, 11px);
-  opacity: 0.55;
-}
 
 /* --------------------------------------------------------------- pad ---- */
 

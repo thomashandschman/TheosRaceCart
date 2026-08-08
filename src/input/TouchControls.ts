@@ -16,7 +16,13 @@
  */
 import { DriveLever, type DriveLeverElements } from './DriveLever';
 import type { InputState } from '../physics/types';
-import { createSteering, type SteeringElements, type SteeringHandle, type SteeringMode } from './steering';
+import {
+  createSteering,
+  type SteeringElements,
+  type SteeringHandle,
+  type SteeringMode,
+  type SteeringPermission,
+} from './steering';
 
 export interface TouchButtons {
   jump: HTMLElement;
@@ -84,6 +90,20 @@ export class TouchControls {
   /** True when the active scheme has a neutral pose that can be re-zeroed. */
   canCalibrateSteering(): boolean {
     return typeof this.steering.controller.calibrate === 'function';
+  }
+
+  /** Sensor permission for the active scheme; null when it needs none. */
+  steeringPermission(): SteeringPermission | null {
+    return this.steering.controller.permission?.() ?? null;
+  }
+
+  /**
+   * Asks for the sensor. MUST be called synchronously from inside a user
+   * gesture — iOS rejects `requestPermission()` outright otherwise, silently
+   * leaving the steering dead.
+   */
+  requestSteeringPermission(): Promise<void> {
+    return this.steering.controller.requestPermission?.() ?? Promise.resolve();
   }
 
   /**
