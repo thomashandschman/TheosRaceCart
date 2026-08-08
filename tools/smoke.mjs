@@ -1,0 +1,175 @@
+/**
+ * Headless smoke test against the production build.
+ *
+ * Checks the things that are expensive to discover on a phone: that the game
+ * boots without console errors, that a race actually starts, that the car moves
+ * and leaves the ground on the big ramp, and that the frame budget holds.
+ *
+ * Run: npm run smoke   (builds first, then serves dist/ and drives it)
+ */
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { chromium } from 'playwright';
+
+const DIST = new URL('../dist/', import.meta.url).pathname;
+const BASE = '/TheosRaceCart/';
+const PORT = 4321;
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.map': 'application/json',
+};
+
+const server = createServer(async (req, res) => {
+  try {
+    let path = decodeURIComponent((req.url ?? '/').split('?')[0]);
+    if (path.startsWith(BASE)) path = path.slice(BASE.length - 1);
+    if (path === '/' || path === '') path = '/index.html';
+    const file = join(DIST, normalize(path).replace(/^(\.\.[/\\])+/, ''));
+    const body = await readFile(file);
+    res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' });
+    res.end(body);
+  } catch {
+    res.writeHead(404).end('not found');
+  }
+});
+
+await new Promise((resolve) => server.listen(PORT, resolve));
+
+const failures = [];
+const note = (ok, label, detail = '') => {
+  console.log(`${ok ? '  ok  ' : ' FAIL '} ${label}${detail ? ` — ${detail}` : ''}`);
+  if (!ok) failures.push(label);
+};
+
+// The sandbox pins its own Chromium build, which may not match the revision
+// this Playwright version would download.
+const EXECUTABLE = process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+
+const browser = await chromium.launch({
+  executablePath: EXECUTABLE,
+  args: [
+    // Headless Chromium has no GPU; SwiftShader gives us a real WebGL context
+    // so the game actually renders instead of failing to start.
+    '--enable-unsafe-swiftshader',
+    '--use-gl=angle',
+    '--use-angle=swiftshader',
+    '--no-sandbox',
+  ],
+});
+const context = await browser.newContext({
+  viewport: { width: 844, height: 390 }, // iPhone-ish landscape
+  deviceScaleFactor: 2,
+  hasTouch: true,
+  isMobile: true,
+});
+const page = await context.newPage();
+
+const consoleErrors = [];
+page.on('console', (msg) => {
+  if (msg.type() === 'error') consoleErrors.push(msg.text());
+});
+page.on('pageerror', (err) => consoleErrors.push(String(err)));
+
+await page.goto(`http://localhost:${PORT}${BASE}?debug=1`, { waitUntil: 'networkidle' });
+
+// --- boot -------------------------------------------------------------------
+await page.waitForSelector('.screen', { timeout: 10000 });
+note(true, 'game boots and shows the menu');
+
+const crashVisible = await page.locator('#crash').isVisible();
+note(!crashVisible, 'no crash overlay on boot', crashVisible ? await page.locator('#crash').innerText() : '');
+
+// --- menu -> car select -> race --------------------------------------------
+await page.getByText('LOS GEHT’S!').click();
+await page.waitForSelector('.car-grid', { timeout: 5000 });
+note(true, 'car select opens');
+
+const tiles = await page.locator('.car-tile').count();
+note(tiles === 4, 'four cars offered', `found ${tiles}`);
+
+await page.locator('.car-tile').nth(1).click(); // fire
+await page.getByText('RENNEN STARTEN').click();
+await page.waitForTimeout(500);
+
+const hudVisible = await page.locator('#speed-num').isVisible();
+note(hudVisible, 'HUD is up during the race');
+
+// Countdown, then drive.
+await page.waitForTimeout(4200);
+
+const sample = async () =>
+  page.evaluate(() => {
+    const text = document.getElementById('debug')?.textContent ?? '';
+    const speed = Number(document.getElementById('speed-num')?.textContent ?? '0');
+    const fps = Number(/^(\d+) fps/.exec(text)?.[1] ?? '0');
+    const calls = Number(/calls (\d+)/.exec(text)?.[1] ?? '0');
+    return { text, speed, fps, calls, airborne: text.includes('AIR') };
+  });
+
+// Hold throttle and drive down the straight into the big ramp.
+await page.keyboard.down('ArrowUp');
+
+let topSpeed = 0;
+let sawAir = false;
+let minFps = Infinity;
+let maxCalls = 0;
+
+const trace = [];
+for (let i = 0; i < 120; i++) {
+  await page.waitForTimeout(100);
+  const s = await sample();
+  topSpeed = Math.max(topSpeed, s.speed);
+  if (s.airborne) sawAir = true;
+  if (s.fps > 0) minFps = Math.min(minFps, s.fps);
+  maxCalls = Math.max(maxCalls, s.calls);
+  if (i % 10 === 0) trace.push(`${(i / 10).toFixed(0)}s ${s.speed}km/h`);
+}
+if (process.env.SMOKE_TRACE) console.log(`   trace: ${trace.join('  ')}\n   ${(await sample()).text.replace(/\n/g, ' | ')}`);
+
+await page.keyboard.up('ArrowUp');
+
+note(topSpeed > 60, 'car reaches speed', `top ${topSpeed} km/h`);
+note(sawAir, 'car leaves the ground on the ramp');
+note(maxCalls > 0 && maxCalls <= 40, 'draw calls within budget', `max ${maxCalls}`);
+// Frame rate here is meaningless as a pass/fail: this runs on SwiftShader, a
+// software rasterizer with no GPU. Draw calls and triangle counts are the
+// hardware-independent budget signals, so those are the hard checks and this is
+// reported for information only. Real frame rate is verified on the phone.
+console.log(`  info  software-render fps ${minFps === Infinity ? 'n/a' : minFps} (not a pass/fail signal)`);
+
+// --- lap progress -----------------------------------------------------------
+const lapText = await page.locator('#lap-val').textContent();
+note(/^\d\/\d$/.test(lapText ?? ''), 'lap counter renders', lapText ?? '');
+
+const placeText = await page.locator('#place-val').textContent();
+note(placeText === '1/4' || /\/4$/.test(placeText ?? ''), 'four cars in the field', placeText ?? '');
+
+// --- steering wheel multi-touch --------------------------------------------
+const wheel = await page.locator('#wheel').boundingBox();
+if (wheel) {
+  await page.touchscreen.tap(wheel.x + wheel.width / 2, wheel.y + wheel.height / 2);
+  note(true, 'wheel is reachable', `${Math.round(wheel.width)}x${Math.round(wheel.height)} px`);
+} else {
+  note(false, 'wheel is reachable');
+}
+
+// --- console ----------------------------------------------------------------
+note(consoleErrors.length === 0, 'no console errors', consoleErrors.slice(0, 3).join(' | '));
+
+await browser.close();
+server.close();
+
+console.log('');
+if (failures.length > 0) {
+  console.error(`${failures.length} check(s) failed: ${failures.join(', ')}`);
+  process.exit(1);
+}
+console.log('all smoke checks passed');

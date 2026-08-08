@@ -1,0 +1,54 @@
+name: Deploy MEGA RACERS to Pages
+
+on:
+  push:
+    branches:
+      - main
+      - claude/mega-racers-pwa-8rv3lz
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Never let two deploys race; always finish the newest.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      # Requires package-lock.json to be committed.
+      - run: npm ci
+
+      - run: npm run test
+
+      # Runs `tsc --noEmit && vite build`; base is /TheosRaceCart/ for build.
+      - run: npm run build
+
+      # Pages serves the artifact as-is; no Jekyll, so _-prefixed files survive.
+      - run: touch dist/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
