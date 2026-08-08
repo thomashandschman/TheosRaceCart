@@ -75,6 +75,11 @@ export class TouchControls {
     return this.steering.mode;
   }
 
+  /** Flips the tilt axis. Ignored by the schemes that have no axis. */
+  setInvert(invert: boolean): void {
+    this.steering.controller.setInvert?.(invert);
+  }
+
   /** True when the scheme cannot steer yet — tilt awaiting permission. */
   steeringBlocked(): boolean {
     return this.steering.controller.blocked?.() ?? false;

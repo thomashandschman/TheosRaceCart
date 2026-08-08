@@ -25,9 +25,9 @@ wird gemerkt.
 
 Zur **Neigungssteuerung**: iOS verlangt einmalig eine Erlaubnis — dafür erscheint im Spiel der
 Knopf „Neigung erlauben". Ein Tipp auf das Feld setzt die **Mitte neu**, falls man die Haltung
-ändert (aufrecht sitzen vs. auf dem Sofa liegen). Lenkt es verkehrt herum, liegt das an der
-Halterichtung; dann einfach auf „Tasten" oder „Wischen" wechseln oder sagen, dann drehe ich
-die Achse um.
+ändert (aufrecht sitzen vs. auf dem Sofa liegen). Und falls sie sich auf einem Gerät oder in
+einer Halterichtung verkehrt herum anfühlt, gibt es neben den drei Modi den Schalter
+**„↔ Lenkung umkehren"**.
 
 Das Fahrgefühl aller drei Varianten ist im Tuning-Panel unter 🕹️ **Steuerung** einstellbar —
 etwa wie schnell der Lenkeinschlag bei Tastendruck aufbaut, oder wie viel Neigung vollem

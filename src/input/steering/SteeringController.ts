@@ -19,6 +19,8 @@ export interface SteeringController {
   dispose(): void;
   /** True while the scheme cannot work yet (tilt before permission). */
   blocked?(): boolean;
+  /** Only tilt implements this — grip and device vary, so it stays adjustable. */
+  setInvert?(invert: boolean): void;
 }
 
 export const STEERING_LABELS: Record<SteeringMode, string> = {

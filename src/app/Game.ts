@@ -7,7 +7,13 @@ import { isDebugEnabled, tickDebug } from '../core/debug';
 import { startLoop, type LoopHandle } from '../core/loop';
 import { attachKeyboard, type KeyboardHandle } from '../input/Keyboard';
 import { TouchControls } from '../input/TouchControls';
-import { loadSteeringMode, saveSteeringMode, type SteeringMode } from '../input/steering';
+import {
+  loadSteeringInvert,
+  loadSteeringMode,
+  saveSteeringInvert,
+  saveSteeringMode,
+  type SteeringMode,
+} from '../input/steering';
 import { createInput, resetInput, type InputState } from '../physics/types';
 import { createRenderer, type RendererBundle } from '../render/Renderer';
 import { createPerfGovernor, type PerfGovernor } from '../render/perf';
@@ -47,6 +53,9 @@ export interface GameContext {
   /** Switches the steering scheme and remembers the choice. */
   setSteeringMode(mode: SteeringMode): void;
   steeringMode(): SteeringMode;
+  /** Flips the tilt axis, for a grip or device where it reads backwards. */
+  setSteeringInvert(invert: boolean): void;
+  steeringInvert(): boolean;
 }
 
 export interface GameOptions {
@@ -113,8 +122,16 @@ export function startGame(options: GameOptions): GameContext {
     setSteeringMode(mode) {
       touch.setMode(mode);
       saveSteeringMode(mode);
+      // A freshly built controller reads the stored value itself, but an
+      // already-running one has to be told.
+      touch.setInvert(loadSteeringInvert());
     },
     steeringMode: () => touch.mode,
+    setSteeringInvert(invert) {
+      saveSteeringInvert(invert);
+      touch.setInvert(invert);
+    },
+    steeringInvert: () => loadSteeringInvert(),
   };
 
   const loop = startLoop({
