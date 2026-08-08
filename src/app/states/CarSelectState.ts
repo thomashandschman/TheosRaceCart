@@ -107,6 +107,42 @@ export class CarSelectState implements GameState {
     const steerHint = paragraph('');
     const steerButtons = new Map<SteeringMode, HTMLElement>();
 
+    /**
+     * Tilt permission is asked for HERE, on the way in, and never during a
+     * race. It used to sit on the in-race panel, which meant the iOS dialog
+     * landed on top of a running countdown: the lights go out while a kid reads
+     * a system prompt, and the race is already lost by the time it is answered.
+     *
+     * iOS only honours `requestPermission()` from inside a user gesture, so
+     * every path to it below is a tap: picking "Neigen", this button, or the
+     * start button as a last catch for a remembered choice.
+     */
+    const permissionButton = document.createElement('button');
+    permissionButton.type = 'button';
+    permissionButton.className = 'diff-btn';
+    permissionButton.textContent = '📱 Neigung erlauben';
+    permissionButton.addEventListener('pointerup', (e) => {
+      e.preventDefault();
+      void this.ctx.touch.requestSteeringPermission().then(refreshTilt);
+    });
+
+    /** Reflects the sensor state into the row. Cheap; called after every ask. */
+    const refreshTilt = () => {
+      const isTilt = this.ctx.steeringMode() === 'tilt';
+      const permission = this.ctx.touch.steeringPermission();
+      permissionButton.classList.toggle('hidden', !isTilt || permission !== 'needed');
+
+      if (!isTilt) return;
+      steerHint.textContent =
+        permission === 'needed'
+          ? 'Neigung muss einmal erlaubt werden — tippe auf „Neigung erlauben".'
+          : permission === 'denied'
+            ? 'Neigung wurde abgelehnt. In den Safari-Einstellungen erlauben, dann neu laden.'
+            : permission === 'unsupported'
+              ? 'Dieses Gerät hat keinen Neigungssensor — nimm Tasten oder Wischen.'
+              : STEERING_HINTS.tilt;
+    };
+
     // Only tilt has an axis that can read backwards, and which way round it
     // feels right depends on the grip and the device — so it stays adjustable
     // by the player rather than being something to report and wait for a fix.
@@ -122,11 +158,23 @@ export class CarSelectState implements GameState {
     });
     invertButton.classList.toggle('selected', this.ctx.steeringInvert());
 
-    const selectSteering = (mode: SteeringMode) => {
+    /**
+     * `fromTap` matters: restoring the remembered mode on entry is NOT a user
+     * gesture, and asking for the sensor outside one is rejected on iOS without
+     * ever showing a dialog. Only a real tap may ask.
+     */
+    const selectSteering = (mode: SteeringMode, fromTap: boolean) => {
       this.ctx.setSteeringMode(mode);
       steerHint.textContent = STEERING_HINTS[mode];
       for (const [key, button] of steerButtons) button.classList.toggle('selected', key === mode);
       invertButton.classList.toggle('hidden', mode !== 'tilt');
+
+      // Picking "Neigen" asks straight away — that tap is the gesture, and one
+      // prompt right where the choice was made beats a button to hunt for.
+      if (fromTap && mode === 'tilt' && this.ctx.touch.steeringPermission() === 'needed') {
+        void this.ctx.touch.requestSteeringPermission().then(refreshTilt);
+      }
+      refreshTilt();
     };
 
     for (const mode of ['buttons', 'tilt', 'drag'] as SteeringMode[]) {
@@ -136,17 +184,28 @@ export class CarSelectState implements GameState {
       button.textContent = STEERING_LABELS[mode];
       button.addEventListener('pointerup', (e) => {
         e.preventDefault();
-        selectSteering(mode);
+        selectSteering(mode, true);
       });
       steerButtons.set(mode, button);
       steerRow.appendChild(button);
     }
     steerRow.appendChild(invertButton);
+    steerRow.appendChild(permissionButton);
 
     el.append(
       steerRow,
       steerHint,
       bigButton('RENNEN STARTEN', () => {
+        // Last catch: a returning player whose tilt choice was remembered never
+        // taps a steering button, so this is the only gesture left to ask from.
+        // The race is entered only once the dialog has been answered — starting
+        // behind it is exactly the countdown-under-a-prompt problem again.
+        if (this.ctx.steeringMode() === 'tilt' && this.ctx.touch.steeringPermission() === 'needed') {
+          void this.ctx.touch
+            .requestSteeringPermission()
+            .then(() => this.ctx.go((c) => new RaceState(c)));
+          return;
+        }
         this.ctx.go((c) => new RaceState(c));
       }),
       bigButton(
@@ -165,7 +224,7 @@ export class CarSelectState implements GameState {
     );
     select(currentIndex);
     selectDifficulty(this.ctx.session.difficulty);
-    selectSteering(this.ctx.steeringMode());
+    selectSteering(this.ctx.steeringMode(), false);
   }
 
   exit(): void {

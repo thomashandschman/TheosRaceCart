@@ -4,7 +4,8 @@
  * Three things make this work rather than merely exist:
  *
  *  1. iOS 13+ requires DeviceOrientationEvent.requestPermission(), and it only
- *     works from inside a user gesture. Hence the explicit button.
+ *     works from inside a user gesture — hence an explicit button, asked for
+ *     BEFORE the race rather than over a running countdown. See CarSelectState.
  *  2. Nobody holds a phone perfectly level, so the neutral angle is CALIBRATED
  *     from however it is being held rather than assumed to be zero.
  *  3. Which axis and sign correspond to "roll" depends on which way the phone
@@ -15,9 +16,9 @@
 import { T } from '../../config/tuning';
 import { clamp, damp, deadzone } from '../../core/math';
 import type { InputState } from '../../physics/types';
-import type { SteeringController } from './SteeringController';
+import type { SteeringController, SteeringPermission } from './SteeringController';
 
-type PermissionState = 'unsupported' | 'needed' | 'granted' | 'denied';
+type PermissionState = SteeringPermission;
 
 interface OrientationEventCtor {
   requestPermission?: () => Promise<'granted' | 'denied'>;
@@ -29,7 +30,7 @@ export class TiltSteering implements SteeringController {
   private raw = 0;
   private zero = 0;
   private value = 0;
-  private permission: PermissionState = 'unsupported';
+  private permissionState: PermissionState = 'unsupported';
   private listening = false;
   private hasReading = false;
   private invert: boolean;
@@ -43,14 +44,14 @@ export class TiltSteering implements SteeringController {
 
     const ctor = window.DeviceOrientationEvent as unknown as OrientationEventCtor | undefined;
     if (!ctor) {
-      this.permission = 'unsupported';
+      this.permissionState = 'unsupported';
     } else if (typeof ctor.requestPermission === 'function') {
-      this.permission = 'needed'; // iOS 13+
+      this.permissionState = 'needed'; // iOS 13+
     } else {
-      this.permission = 'granted'; // Android and older iOS
+      this.permissionState = 'granted'; // Android and older iOS
       this.listen();
     }
-    onPermissionChange(this.permission);
+    onPermissionChange(this.permissionState);
   }
 
   /** Must be called from inside a user gesture on iOS. */
@@ -59,12 +60,12 @@ export class TiltSteering implements SteeringController {
     if (!ctor?.requestPermission) return;
     try {
       const result = await ctor.requestPermission();
-      this.permission = result === 'granted' ? 'granted' : 'denied';
-      if (this.permission === 'granted') this.listen();
+      this.permissionState = result === 'granted' ? 'granted' : 'denied';
+      if (this.permissionState === 'granted') this.listen();
     } catch {
-      this.permission = 'denied';
+      this.permissionState = 'denied';
     }
-    this.onPermissionChange(this.permission);
+    this.onPermissionChange(this.permissionState);
   }
 
   private listen(): void {
@@ -91,12 +92,12 @@ export class TiltSteering implements SteeringController {
     this.invert = invert;
   }
 
-  permissionState(): PermissionState {
-    return this.permission;
+  permission(): PermissionState {
+    return this.permissionState;
   }
 
   blocked(): boolean {
-    return this.permission !== 'granted' || !this.hasReading;
+    return this.permissionState !== 'granted' || !this.hasReading;
   }
 
   update(dt: number): void {

@@ -385,14 +385,34 @@ if (dragBox) {
   note(false, 'drag zone is present');
 }
 
-// --- steering: tilt mode moves everything to the left thumb ------------------
-// Headless Chromium has no accelerometer, but DeviceOrientationEvent can be
-// synthesised, which is enough to drive the whole tilt path for real. What is
-// checked here: the LAYOUT (with the phone doing the steering, the drive lever
-// and every action button belong under the left thumb, and the tilt panel takes
-// the right) and WHERE RE-CENTRING LIVES (pause menu, never the live panel).
+// --- tilt: the sensor prompt happens BEFORE the race, not over the countdown -
+//
+// Headless Chromium is not iOS: DeviceOrientationEvent exists with no
+// requestPermission, so the whole permission path would never run. Stubbing it
+// in makes the browser behave like iOS 13+ and lets the thing that actually
+// went wrong be tested — the system dialog used to land on top of a running
+// countdown, so the lights went out while a kid read a system prompt.
+//
+// The stub records whether the HUD was down when the dialog was raised. HUD
+// down means menus; HUD up means a race is on screen, which is the failure.
+const installIosPermissionStub = () =>
+  page.addInitScript(() => {
+    window.__perm = { asked: 0, hudDownAtAsk: null };
+    window.DeviceOrientationEvent.requestPermission = () => {
+      window.__perm.asked += 1;
+      window.__perm.hudDownAtAsk =
+        window.__perm.hudDownAtAsk !== false &&
+        !!document.getElementById('hud')?.classList.contains('hidden');
+      return Promise.resolve('granted');
+    };
+  });
+const permState = () => page.evaluate(() => window.__perm);
+
+// Path 1: the player taps "Neigen". That tap is the gesture, so the ask has to
+// happen right there, on the select screen.
+await installIosPermissionStub();
 await page.evaluate(() => {
-  localStorage.setItem('megaracers.steering.v1', 'tilt');
+  localStorage.setItem('megaracers.steering.v1', 'buttons');
 });
 await page.reload({ waitUntil: 'networkidle' });
 await page.waitForSelector('.screen');
@@ -400,8 +420,55 @@ await page.getByText('LOS GEHT’S!').click();
 await page.waitForSelector('.track-grid');
 await page.getByText('WEITER', { exact: true }).click();
 await page.waitForSelector('.car-grid');
+
+note((await permState()).asked === 0, 'no sensor prompt before the player asks for tilt');
+
+await page.getByText('Neigen', { exact: true }).click();
+await page.waitForTimeout(400);
+const afterPick = await permState();
+note(afterPick.asked === 1, 'picking "Neigen" asks for the sensor straight away', `asked ${afterPick.asked}`);
+note(afterPick.hudDownAtAsk === true, 'the sensor prompt happens on the select screen, not in a race');
+
 await page.getByText('RENNEN STARTEN').click();
-await page.waitForTimeout(1000);
+await page.waitForTimeout(1200);
+note(
+  (await permState()).asked === 1,
+  'the race does not ask again over the countdown',
+  `asked ${(await permState()).asked}`,
+);
+note(await page.locator('#speed-num').isVisible(), 'the race starts once permission is settled');
+
+// Path 2: a returning player. The tilt choice is remembered, so no steering
+// button is ever tapped and the start button is the only gesture left to ask
+// from — the case that previously fell through to the in-race panel.
+await page.reload({ waitUntil: 'networkidle' });
+await page.waitForSelector('.screen');
+await page.getByText('LOS GEHT’S!').click();
+await page.waitForSelector('.track-grid');
+await page.getByText('WEITER', { exact: true }).click();
+await page.waitForSelector('.car-grid');
+note((await permState()).asked === 0, 'remembered tilt does not prompt without a gesture');
+
+await page.getByText('RENNEN STARTEN').click();
+await page.waitForTimeout(1200);
+const afterStart = await permState();
+note(afterStart.asked === 1, 'starting a race asks for the sensor first', `asked ${afterStart.asked}`);
+note(afterStart.hudDownAtAsk === true, 'that prompt too lands before the race is on screen');
+note(await page.locator('#speed-num').isVisible(), 'the race starts after the prompt is answered');
+
+// --- tilt: layout and what is left on the in-race panel ----------------------
+// With the phone doing the steering, the action buttons belong under the free
+// left thumb; the drive lever must NOT move. The panel itself is now a status
+// line with nothing to fiddle with.
+note(
+  (await page.locator('#steer-tilt button').count()) === 0,
+  'the in-race tilt panel has no buttons left on it',
+);
+note(
+  !(await page.locator('#steer-tilt').innerText()).includes('Mitte'),
+  'the in-race tilt panel no longer carries the re-centring note',
+  await page.locator('#steer-tilt').innerText(),
+);
 
 const viewport = page.viewportSize();
 const midX = viewport.width / 2;
@@ -410,28 +477,38 @@ const centreOf = async (selector) => {
   return box ? box.x + box.width / 2 : null;
 };
 
-const padX = await centreOf('#pad');
+const actionsX = await centreOf('#pad-actions');
 const tiltX = await centreOf('#steer-tilt');
 const leverX = await centreOf('#drive');
 const megaX = await centreOf('#btn-mega');
+const jumpX = await centreOf('#btn-jump');
 
-note(padX !== null && padX < midX, 'tilt mode: the action pad sits on the left', `x ${Math.round(padX ?? -1)} of ${viewport.width}`);
-note(leverX !== null && leverX < midX, 'tilt mode: the drive lever is on the left', `x ${Math.round(leverX ?? -1)}`);
-note(megaX !== null && megaX < midX, 'tilt mode: the action buttons are on the left', `x ${Math.round(megaX ?? -1)}`);
-note(tiltX !== null && tiltX > midX, 'tilt mode: the tilt panel takes the right', `x ${Math.round(tiltX ?? -1)}`);
-// Mirrored, not merely moved: the lever stays at the outer edge under the thumb.
+note(actionsX !== null && actionsX < midX, 'tilt mode: the action buttons move to the left', `x ${Math.round(actionsX ?? -1)} of ${viewport.width}`);
+note(megaX !== null && megaX < midX, 'tilt mode: MEGA and ANGRIFF are on the left', `x ${Math.round(megaX ?? -1)}`);
+note(jumpX !== null && jumpX < midX, 'tilt mode: SPRUNG is on the left', `x ${Math.round(jumpX ?? -1)}`);
+// The lever must NOT move. It is held for the whole race, and switching
+// steering scheme must never mean relearning where "go" is.
+note(leverX !== null && leverX > midX, 'tilt mode: the drive lever stays on the right', `x ${Math.round(leverX ?? -1)}`);
+// SPRUNG outermost of the action group: it is the one that actually gets used.
 note(
-  leverX !== null && megaX !== null && leverX < megaX,
-  'tilt mode: the layout is mirrored, lever outermost',
-  `lever ${Math.round(leverX ?? -1)} < mega ${Math.round(megaX ?? -1)}`,
+  jumpX !== null && megaX !== null && jumpX < megaX,
+  'tilt mode: SPRUNG sits outermost under the left thumb',
+  `jump ${Math.round(jumpX ?? -1)} < mega ${Math.round(megaX ?? -1)}`,
 );
-// Nothing may overlap: a lever under the pause button is a lost race.
-const padBox = await page.locator('#pad').boundingBox();
+// Nothing may overlap: a lever under another control is a lost race. The tilt
+// panel is a status readout and lives in the middle gap.
+const actionsBox = await page.locator('#pad-actions').boundingBox();
+const leverBox = await page.locator('#drive').boundingBox();
 const tiltBox = await page.locator('#steer-tilt').boundingBox();
 note(
-  !!padBox && !!tiltBox && padBox.x + padBox.width <= tiltBox.x,
-  'tilt mode: the two halves do not overlap',
-  padBox && tiltBox ? `pad ends ${Math.round(padBox.x + padBox.width)}, panel starts ${Math.round(tiltBox.x)}` : 'missing',
+  !!actionsBox && !!tiltBox && actionsBox.x + actionsBox.width <= tiltBox.x,
+  'tilt mode: the action buttons clear the tilt panel',
+  actionsBox && tiltBox ? `actions end ${Math.round(actionsBox.x + actionsBox.width)}, panel starts ${Math.round(tiltBox.x)}` : 'missing',
+);
+note(
+  !!leverBox && !!tiltBox && tiltBox.x + tiltBox.width <= leverBox.x,
+  'tilt mode: the tilt panel clears the drive lever',
+  leverBox && tiltBox ? `panel ends ${Math.round(tiltBox.x + tiltBox.width)}, lever starts ${Math.round(leverBox.x)}` : 'missing',
 );
 
 // --- tilt: re-centring lives in the pause menu, not under the thumb ----------

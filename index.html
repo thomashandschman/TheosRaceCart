@@ -133,43 +133,41 @@
           </div>
 
           <!--
-            Status only. Tapping this used to re-centre the steering, which put
-            that action under the resting thumb - see RaceState. Re-centring is
-            in the pause menu now, so the panel takes no pointer events at all
-            and a stray thumb falls through to nothing.
+            One line of status, nothing else. It used to carry a re-centre tap
+            and a permission button; both were things to fiddle with mid-race,
+            and both now live where they belong - permission before the race
+            starts (CarSelectState), re-centring in the pause menu. So the panel
+            takes no pointer events at all and a stray thumb falls through.
           -->
           <div id="steer-tilt" aria-label="Neigungssteuerung">
             <span class="steer-hint" id="steer-tilt-status">Handy kippen zum Lenken</span>
-            <button id="btn-tilt-permission" class="big-btn secondary" type="button">
-              Neigung erlauben
-            </button>
-            <span class="steer-hint small">Mitte neu setzen: im Pause-Menü ⏸</span>
           </div>
         </div>
 
         <!--
-          ACTIONS: the drive lever plus the action buttons. Normally on the
-          right, opposite the steering. In TILT mode the phone itself steers, so
-          CSS moves this whole block to the left thumb and puts the tilt panel
-          on the right - see styles.css.
+          Two groups, kept deliberately separate: the ACTION buttons and the
+          drive lever. Normally both sit on the right, opposite the steering.
+          In TILT mode the phone itself steers, so CSS pushes the actions over
+          to the free left thumb and leaves the lever exactly where it always
+          is - see styles.css.
         -->
         <div id="pad">
-          <div id="pad-extra">
-            <button id="btn-mega" class="gbtn mega locked" type="button">MEGA</button>
-            <button id="btn-attack" class="gbtn attack locked" type="button">ANGRIFF</button>
-          </div>
-          <div id="pad-main">
-            <button id="btn-jump" class="gbtn jump" type="button">SPRUNG</button>
-
-            <!--
-              One lever instead of a gas and a brake button: push up to drive,
-              pull down to reverse, let go and the car does nothing.
-            -->
-            <div id="drive" aria-label="Fahren: hoch faehrt vorwaerts, runter rueckwaerts">
-              <span class="drive-label fwd">▲<br />VOR</span>
-              <div id="drive-knob"></div>
-              <span class="drive-label rev">ZURÜCK<br />▼</span>
+          <div id="pad-actions">
+            <div id="pad-extra">
+              <button id="btn-mega" class="gbtn mega locked" type="button">MEGA</button>
+              <button id="btn-attack" class="gbtn attack locked" type="button">ANGRIFF</button>
             </div>
+            <button id="btn-jump" class="gbtn jump" type="button">SPRUNG</button>
+          </div>
+
+          <!--
+            One lever instead of a gas and a brake button: push up to drive,
+            pull down to reverse, let go and the car does nothing.
+          -->
+          <div id="drive" aria-label="Fahren: hoch faehrt vorwaerts, runter rueckwaerts">
+            <span class="drive-label fwd">▲<br />VOR</span>
+            <div id="drive-knob"></div>
+            <span class="drive-label rev">ZURÜCK<br />▼</span>
           </div>
         </div>
       </div>

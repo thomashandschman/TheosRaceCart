@@ -87,7 +87,6 @@ export function startGame(options: GameOptions): GameContext {
     rightButton: el('btn-right'),
     dragZone: el('steer-drag'),
     dragKnob: el('steer-drag-knob'),
-    tiltButton: el('btn-tilt-permission'),
     tiltStatus: el('steer-tilt-status'),
   };
 
