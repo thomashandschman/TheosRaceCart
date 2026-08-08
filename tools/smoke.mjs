@@ -197,6 +197,55 @@ if (wheel) {
 // --- console ----------------------------------------------------------------
 note(consoleErrors.length === 0, 'no console errors', consoleErrors.slice(0, 3).join(' | '));
 
+// --- PWA / offline ----------------------------------------------------------
+// localhost is a secure context, so the service worker registers here exactly
+// as it does on the deployed HTTPS site. This is the only way to verify the
+// offline path without a phone.
+const swState = await page.evaluate(async () => {
+  const reg = await navigator.serviceWorker.getRegistration();
+  return { registered: !!reg, scope: reg?.scope ?? '' };
+});
+note(swState.registered, 'service worker registers', swState.scope);
+
+if (swState.registered) {
+  // Give Workbox a moment to finish precaching before pulling the network.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForTimeout(1500);
+
+  const cached = await page.evaluate(async () => {
+    const names = await caches.keys();
+    let total = 0;
+    for (const name of names) total += (await (await caches.open(name)).keys()).length;
+    return { names, total };
+  });
+  note(cached.total > 5, 'assets are precached', `${cached.total} entries`);
+
+  // The three.js chunk is the one Workbox silently drops if the size cap is
+  // left at its 2 MiB default, which breaks offline with no error anywhere.
+  const hasThree = await page.evaluate(async () => {
+    for (const name of await caches.keys()) {
+      const keys = await (await caches.open(name)).keys();
+      if (keys.some((r) => /three-.*\.js/.test(r.url))) return true;
+    }
+    return false;
+  });
+  note(hasThree, 'the three.js chunk survived the precache size cap');
+
+  await context.setOffline(true);
+  const offlinePage = await context.newPage();
+  const offlineErrors = [];
+  offlinePage.on('pageerror', (e) => offlineErrors.push(String(e)));
+  try {
+    await offlinePage.goto(`http://localhost:${PORT}${BASE}`, { waitUntil: 'domcontentloaded' });
+    await offlinePage.waitForSelector('.screen', { timeout: 8000 });
+    note(true, 'game boots with the network switched off');
+  } catch (err) {
+    note(false, 'game boots with the network switched off', String(err).slice(0, 120));
+  }
+  await offlinePage.close();
+  await context.setOffline(false);
+}
+
 await browser.close();
 server.close();
 
