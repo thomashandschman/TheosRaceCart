@@ -102,10 +102,26 @@ export class CarSelectState implements GameState {
     const steerHint = paragraph('');
     const steerButtons = new Map<SteeringMode, HTMLElement>();
 
+    // Only tilt has an axis that can read backwards, and which way round it
+    // feels right depends on the grip and the device — so it stays adjustable
+    // by the player rather than being something to report and wait for a fix.
+    const invertButton = document.createElement('button');
+    invertButton.type = 'button';
+    invertButton.className = 'diff-btn invert-btn';
+    invertButton.textContent = '↔ Lenkung umkehren';
+    invertButton.addEventListener('pointerup', (e) => {
+      e.preventDefault();
+      const next = !this.ctx.steeringInvert();
+      this.ctx.setSteeringInvert(next);
+      invertButton.classList.toggle('selected', next);
+    });
+    invertButton.classList.toggle('selected', this.ctx.steeringInvert());
+
     const selectSteering = (mode: SteeringMode) => {
       this.ctx.setSteeringMode(mode);
       steerHint.textContent = STEERING_HINTS[mode];
       for (const [key, button] of steerButtons) button.classList.toggle('selected', key === mode);
+      invertButton.classList.toggle('hidden', mode !== 'tilt');
     };
 
     for (const mode of ['buttons', 'tilt', 'drag'] as SteeringMode[]) {
@@ -120,6 +136,7 @@ export class CarSelectState implements GameState {
       steerButtons.set(mode, button);
       steerRow.appendChild(button);
     }
+    steerRow.appendChild(invertButton);
 
     el.append(
       steerRow,

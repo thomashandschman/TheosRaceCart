@@ -74,23 +74,10 @@ export class TiltSteering implements SteeringController {
   }
 
   private readonly onOrientation = (e: DeviceOrientationEvent): void => {
-    const beta = e.beta ?? 0; // rotation about the device's short axis
-    const gamma = e.gamma ?? 0; // rotation about the device's long axis
-
-    // In landscape the long axis is horizontal, so rolling the phone like a
-    // wheel shows up in beta — with the sign depending on which way it was
-    // turned. In portrait the game is paused anyway, but fall back to gamma so
-    // the calibration screen still reacts.
-    const angle = screenAngle();
-    let axis: number;
-    if (angle === 90) axis = beta;
-    else if (angle === 270) axis = -beta;
-    else axis = gamma;
-
-    this.raw = axis;
+    this.raw = tiltAxis(e.beta ?? 0, e.gamma ?? 0, screenAngle());
     if (!this.hasReading) {
       // First reading becomes neutral: whatever way it is being held is centre.
-      this.zero = axis;
+      this.zero = this.raw;
       this.hasReading = true;
     }
   };
@@ -142,6 +129,26 @@ export class TiltSteering implements SteeringController {
     if (this.listening) window.removeEventListener('deviceorientation', this.onOrientation);
     this.listening = false;
   }
+}
+
+/**
+ * Picks the roll axis out of a device-orientation reading.
+ *
+ * In landscape the phone's long axis is horizontal, so rolling it like a wheel
+ * shows up in `beta` — and the sign genuinely flips between the two landscape
+ * orientations, because the phone is physically the other way up. In portrait
+ * the race is paused anyway, but `gamma` keeps the calibration panel alive.
+ *
+ * Extracted and exported purely so the sign is pinned by a test: it was wrong
+ * on the first attempt (tilting left steered right), and that is not something
+ * a headless test environment can catch by accident.
+ *
+ * Positive result means "steer right".
+ */
+export function tiltAxis(beta: number, gamma: number, screenAngleDeg: number): number {
+  if (screenAngleDeg === 90) return -beta;
+  if (screenAngleDeg === 270) return beta;
+  return gamma;
 }
 
 function screenAngle(): number {
