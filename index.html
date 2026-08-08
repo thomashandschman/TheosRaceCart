@@ -132,12 +132,18 @@
             <span class="steer-hint">Daumen hier ziehen</span>
           </div>
 
+          <!--
+            Status only. Tapping this used to re-centre the steering, which put
+            that action under the resting thumb - see RaceState. Re-centring is
+            in the pause menu now, so the panel takes no pointer events at all
+            and a stray thumb falls through to nothing.
+          -->
           <div id="steer-tilt" aria-label="Neigungssteuerung">
             <span class="steer-hint" id="steer-tilt-status">Handy kippen zum Lenken</span>
             <button id="btn-tilt-permission" class="big-btn secondary" type="button">
               Neigung erlauben
             </button>
-            <span class="steer-hint small">Tippen setzt die Mitte neu</span>
+            <span class="steer-hint small">Mitte neu setzen: im Pause-Menü ⏸</span>
           </div>
         </div>
 

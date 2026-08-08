@@ -19,7 +19,6 @@ export interface SteeringElements {
   rightButton: HTMLElement;
   dragZone: HTMLElement;
   dragKnob: HTMLElement;
-  tiltPanel: HTMLElement;
   tiltButton: HTMLElement;
   tiltStatus: HTMLElement;
 }
@@ -72,18 +71,12 @@ export function createSteering(
     el.tiltButton.addEventListener('pointerup', onTiltPermission);
     cleanups.push(() => el.tiltButton.removeEventListener('pointerup', onTiltPermission));
 
-    // Tapping the panel re-centres: the neutral pose changes when a kid shifts
-    // from sitting up to lying on the sofa.
-    const onCalibrate = (e: Event) => {
-      e.preventDefault();
-      tilt.calibrate();
-      el.tiltStatus.textContent = 'Mitte gesetzt ✓';
-      window.setTimeout(() => {
-        if (!tilt.blocked()) el.tiltStatus.textContent = 'Handy kippen zum Lenken';
-      }, 1200);
-    };
-    el.tiltPanel.addEventListener('pointerup', onCalibrate);
-    cleanups.push(() => el.tiltPanel.removeEventListener('pointerup', onCalibrate));
+    // Re-centring used to live here, as a tap on the panel. It does not any
+    // more: the panel sits exactly where the thumb rests, so mid-corner a
+    // brushed thumb would silently redefine "straight ahead" as whatever angle
+    // the phone happened to be at — the car then pulls to one side for the rest
+    // of the race and nothing on screen says why. It is in the pause menu
+    // instead, where re-centring is a deliberate act. See RaceState.
 
     controller = tilt;
   }

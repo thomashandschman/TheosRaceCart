@@ -63,10 +63,12 @@
   pointer-events: none;
 }
 
+/* #steer-tilt is deliberately NOT in this list: it is a status panel, not a
+   control, so it inherits #hud's pointer-events:none and a stray thumb falls
+   through it. Its permission button is a `#hud button` and stays live. */
 #hud button,
 #drive,
-#steer-drag,
-#steer-tilt {
+#steer-drag {
   pointer-events: auto;
   touch-action: none;
   -webkit-user-select: none;

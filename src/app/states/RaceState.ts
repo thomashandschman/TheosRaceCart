@@ -29,7 +29,15 @@ import { ELEMENTS } from '../../vehicles/VehicleDef';
 import { getVehicle, VEHICLES } from '../../vehicles/registry';
 import { Vehicle } from '../../vehicles/Vehicle';
 import { createDevPanel, type DevPanelHandle } from '../../ui/devPanel';
-import { bigButton, createScreen, heading, row, subheading, type ScreenHandle } from '../../ui/screens';
+import {
+  bigButton,
+  createScreen,
+  heading,
+  paragraph,
+  row,
+  subheading,
+  type ScreenHandle,
+} from '../../ui/screens';
 import type { GameContext } from '../Game';
 import type { GameState } from '../StateMachine';
 import { CarSelectState } from './CarSelectState';
@@ -65,6 +73,8 @@ export class RaceState implements GameState {
    */
   private paused = false;
   private pauseButton: HTMLElement | null = null;
+  /** Resets the re-centre button's label back from its confirmation. */
+  private calibrateTimer = 0;
 
   private phase: Phase = 'countdown';
   private countdown = 0;
@@ -295,6 +305,55 @@ export class RaceState implements GameState {
         bigButton('Zum Menü', () => ctx.go((c) => new MenuState(c)), true),
       ),
     );
+
+    for (const element of this.buildTiltSettings()) this.pauseScreen.el.appendChild(element);
+  }
+
+  /**
+   * Re-centring the tilt steering. It lives here, and only here.
+   *
+   * It used to be a tap on the tilt panel during the race, which put it under
+   * the resting thumb: a brush mid-corner silently redefined "straight ahead"
+   * as whatever angle the phone was at, and the car pulled to one side for the
+   * rest of the race with nothing on screen to explain it. Pausing to do it
+   * costs a moment and is impossible to trigger by accident.
+   *
+   * Returns nothing at all for the schemes that have no neutral pose, so the
+   * pause menu does not grow an option that would do nothing.
+   */
+  private buildTiltSettings(): HTMLElement[] {
+    const ctx = this.ctx;
+    if (!ctx.touch.canCalibrateSteering()) return [];
+
+    if (ctx.touch.steeringBlocked()) {
+      // No sensor readings yet, so there is no pose to take as centre. Saying
+      // so beats a button that appears to work and does nothing.
+      return [
+        subheading('Neigung'),
+        paragraph('Neigung ist noch nicht erlaubt — erst im Rennen auf „Neigung erlauben" tippen.'),
+      ];
+    }
+
+    const label = '🎯 Mitte neu setzen';
+    const button = bigButton(
+      label,
+      () => {
+        ctx.touch.calibrateSteering();
+        button.textContent = 'Mitte gesetzt ✓';
+        window.clearTimeout(this.calibrateTimer);
+        this.calibrateTimer = window.setTimeout(() => {
+          // The pause menu may be long gone by now.
+          if (button.isConnected) button.textContent = label;
+        }, 1200);
+      },
+      true,
+    );
+
+    return [
+      subheading('Neigung'),
+      paragraph('Halte das Handy so, wie du fahren willst, und tippe dann — das ist ab jetzt geradeaus.'),
+      button,
+    ];
   }
 
   private closePause(): void {
@@ -606,6 +665,7 @@ export class RaceState implements GameState {
     clearDebugLines();
 
     this.audio.stopAll();
+    window.clearTimeout(this.calibrateTimer);
     this.pauseScreen?.remove();
     this.pauseScreen = null;
     this.devPanel?.dispose();

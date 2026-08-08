@@ -21,6 +21,11 @@ export interface SteeringController {
   blocked?(): boolean;
   /** Only tilt implements this — grip and device vary, so it stays adjustable. */
   setInvert?(invert: boolean): void;
+  /**
+   * Takes the current pose as straight ahead. Only tilt has a neutral pose to
+   * re-zero; the others report `undefined` so the UI can leave the option out.
+   */
+  calibrate?(): void;
 }
 
 export const STEERING_LABELS: Record<SteeringMode, string> = {

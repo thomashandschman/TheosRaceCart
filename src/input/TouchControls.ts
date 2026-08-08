@@ -81,6 +81,19 @@ export class TouchControls {
     return this.steering.controller.blocked?.() ?? false;
   }
 
+  /** True when the active scheme has a neutral pose that can be re-zeroed. */
+  canCalibrateSteering(): boolean {
+    return typeof this.steering.controller.calibrate === 'function';
+  }
+
+  /**
+   * Takes the pose the phone is being held in right now as straight ahead.
+   * Deliberately NOT wired to anything inside the race — see steering/index.ts.
+   */
+  calibrateSteering(): void {
+    this.steering.controller.calibrate?.();
+  }
+
   /**
    * Drops every held control. Pausing from the HUD has to do this, or the
    * finger that was on the gas is still on it when the race resumes.

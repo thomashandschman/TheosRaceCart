@@ -51,10 +51,12 @@ Fahrhebel, SPRUNG, ANGRIFF und MEGA rutschen komplett nach **links** unter den l
 Daumen, das Neigungsfeld (Erlauben / Mitte neu setzen) liegt rechts.
 
 Zur **Neigungssteuerung**: iOS verlangt einmalig eine Erlaubnis — dafür erscheint im Spiel der
-Knopf „Neigung erlauben". Ein Tipp auf das Feld setzt die **Mitte neu**, falls man die Haltung
-ändert (aufrecht sitzen vs. auf dem Sofa liegen). Und falls sie sich auf einem Gerät oder in
-einer Halterichtung verkehrt herum anfühlt, gibt es neben den drei Modi den Schalter
-**„↔ Lenkung umkehren"**.
+Knopf „Neigung erlauben". Die **Mitte neu setzen** (falls man die Haltung ändert, aufrecht
+sitzen vs. auf dem Sofa liegen) geht im **Pause-Menü** unter „Neigung" — bewusst nicht im
+laufenden Rennen: das Neigungsfeld liegt genau da, wo der Daumen ruht, und ein versehentlicher
+Streifer würde mitten in der Kurve stillschweigend eine neue Geradeaus-Richtung festlegen. Und
+falls sich die Lenkung auf einem Gerät oder in einer Halterichtung verkehrt herum anfühlt, gibt
+es neben den drei Modi den Schalter **„↔ Lenkung umkehren"**.
 
 Das Fahrgefühl aller drei Varianten ist im Tuning-Panel unter 🕹️ **Steuerung** einstellbar —
 etwa wie schnell der Lenkeinschlag bei Tastendruck aufbaut, oder wie viel Neigung vollem
