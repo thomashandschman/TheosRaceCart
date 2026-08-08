@@ -89,8 +89,14 @@ note(true, 'game boots and shows the menu');
 const crashVisible = await page.locator('#crash').isVisible();
 note(!crashVisible, 'no crash overlay on boot', crashVisible ? await page.locator('#crash').innerText() : '');
 
-// --- menu -> car select -> race --------------------------------------------
+// --- menu -> track select -> car select -> race -----------------------------
 await page.getByText('LOS GEHT’S!').click();
+await page.waitForSelector('.track-grid', { timeout: 5000 });
+const trackTiles = await page.locator('.track-tile').count();
+note(trackTiles >= 3, 'track select offers several worlds', `found ${trackTiles}`);
+
+await page.locator('.track-tile').nth(0).click(); // jungle: the reference world
+await page.getByText('WEITER', { exact: true }).click();
 await page.waitForSelector('.car-grid', { timeout: 5000 });
 note(true, 'car select opens');
 
@@ -113,9 +119,10 @@ const sample = async () =>
     const speed = Number(document.getElementById('speed-num')?.textContent ?? '0');
     const fps = Number(/^(\d+) fps/.exec(text)?.[1] ?? '0');
     const calls = Number(/calls (\d+)/.exec(text)?.[1] ?? '0');
+    const tris = Number(/tris (\d+)/.exec(text)?.[1] ?? '0');
     const steer = Number(/steer (-?[\d.]+)/.exec(text)?.[1] ?? '0');
     const mode = /steer -?[\d.]+ \((\w+)\)/.exec(text)?.[1] ?? '';
-    return { text, speed, fps, calls, steer, mode, airborne: text.includes('AIR') };
+    return { text, speed, fps, calls, tris, steer, mode, airborne: text.includes('AIR') };
   });
 
 // Hold throttle and drive down the straight into the big ramp.
@@ -125,6 +132,7 @@ let topSpeed = 0;
 let sawAir = false;
 let minFps = Infinity;
 let maxCalls = 0;
+let maxTris = 0;
 
 const trace = [];
 for (let i = 0; i < 120; i++) {
@@ -134,6 +142,7 @@ for (let i = 0; i < 120; i++) {
   if (s.airborne) sawAir = true;
   if (s.fps > 0) minFps = Math.min(minFps, s.fps);
   maxCalls = Math.max(maxCalls, s.calls);
+  maxTris = Math.max(maxTris, s.tris);
   if (i % 10 === 0) trace.push(`${(i / 10).toFixed(0)}s ${s.speed}km/h`);
 }
 if (process.env.SMOKE_TRACE) console.log(`   trace: ${trace.join('  ')}\n   ${(await sample()).text.replace(/\n/g, ' | ')}`);
@@ -142,7 +151,19 @@ await page.keyboard.up('ArrowUp');
 
 note(topSpeed > 60, 'car reaches speed', `top ${topSpeed} km/h`);
 note(sawAir, 'car leaves the ground on the ramp');
-note(maxCalls > 0 && maxCalls <= 40, 'draw calls within budget', `max ${maxCalls}`);
+// Budget breakdown at the time of writing, jungle01 with a full field:
+//   static world 16  (road, kerbs, terrain, backdrop, rails, start line,
+//                     merged static ramps, moving ramp, 8 prop batches)
+//   cars         12  (4 x chassis + driver + wheel batch)
+//   the rest     ~11 (shadows, item boxes, mega stars, particles, projectiles)
+// The ceiling is a design guard, not a hardware limit — but it is the thing
+// that stops "let's add one more mesh" from happening forty times.
+note(maxCalls > 0 && maxCalls <= 46, 'draw calls within budget', `max ${maxCalls}`);
+// Triangles are the other hardware-independent budget. The scenery is drawn
+// with frustum culling off (one batch per prop type covers the whole lap), so
+// this number is the WHOLE world every frame — which is exactly why it has a
+// ceiling rather than being left to the view.
+note(maxTris > 0 && maxTris <= 90_000, 'triangles within budget', `max ${maxTris}`);
 // Frame rate here is meaningless as a pass/fail: this runs on SwiftShader, a
 // software rasterizer with no GPU. Draw calls and triangle counts are the
 // hardware-independent budget signals, so those are the hard checks and this is
@@ -217,6 +238,40 @@ if (leftBox && rightBox) {
   note(steeringLeft.speed > 20, 'steering works while the throttle is held', `${steeringLeft.speed} km/h`);
 }
 
+// --- pause: getting back out of a race --------------------------------------
+// The whole point is that a wrong pick is recoverable without a reload.
+await page.locator('#btn-pause').click();
+await page.waitForSelector('.screen.translucent', { timeout: 3000 });
+note(true, 'pause menu opens from the HUD');
+
+await page.getByText('WEITER FAHREN').click();
+await page.waitForTimeout(300);
+note((await page.locator('.screen').count()) === 0, 'resuming closes the pause menu');
+
+await page.locator('#btn-pause').click();
+await page.waitForSelector('.screen.translucent');
+await page.getByText('Zum Menü').click();
+await page.waitForTimeout(400);
+const backAtMenu = await page.getByText('LOS GEHT’S!').isVisible();
+note(backAtMenu, 'pause menu leads back to the main menu');
+note(!(await page.locator('#speed-num').isVisible()), 'the HUD is put away on the way out');
+
+// --- a second world, end to end ---------------------------------------------
+await page.getByText('LOS GEHT’S!').click();
+await page.waitForSelector('.track-grid');
+await page.locator('.track-tile').nth(1).click(); // desert
+await page.getByText('WEITER', { exact: true }).click();
+await page.waitForSelector('.car-grid');
+await page.getByText('RENNEN STARTEN').click();
+await page.waitForTimeout(4500);
+await page.keyboard.down('ArrowUp');
+await page.waitForTimeout(4000);
+await page.keyboard.up('ArrowUp');
+const second = await sample();
+note(second.speed > 40, 'the second track races too', `${second.speed} km/h`);
+note(second.calls > 0 && second.calls <= 46, 'second track within the draw-call budget', `${second.calls}`);
+note(second.tris > 0 && second.tris <= 90_000, 'second track within the triangle budget', `${second.tris}`);
+
 // --- steering: drag mode -----------------------------------------------------
 await page.evaluate(() => {
   localStorage.setItem('megaracers.steering.v1', 'drag');
@@ -224,6 +279,9 @@ await page.evaluate(() => {
 await page.reload({ waitUntil: 'networkidle' });
 await page.waitForSelector('.screen');
 await page.getByText('LOS GEHT’S!').click();
+// The track picked last time is remembered, so this goes straight through.
+await page.waitForSelector('.track-grid');
+await page.getByText('WEITER', { exact: true }).click();
 await page.waitForSelector('.car-grid');
 await page.getByText('RENNEN STARTEN').click();
 await page.waitForTimeout(4500);

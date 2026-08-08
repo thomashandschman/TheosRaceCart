@@ -2,7 +2,7 @@ import { isStandalone } from '../../pwa/ios';
 import { bigButton, createScreen, heading, paragraph, subheading, type ScreenHandle } from '../../ui/screens';
 import type { GameContext } from '../Game';
 import type { GameState } from '../StateMachine';
-import { CarSelectState } from './CarSelectState';
+import { TrackSelectState } from './TrackSelectState';
 
 export class MenuState implements GameState {
   readonly name = 'menu';
@@ -19,7 +19,7 @@ export class MenuState implements GameState {
       heading('MEGA RACERS'),
       subheading('Landen auf einer Wolke'),
       bigButton('LOS GEHT’S!', () => {
-        this.ctx.go((c) => new CarSelectState(c));
+        this.ctx.go((c) => new TrackSelectState(c));
       }),
     );
 

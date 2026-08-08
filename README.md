@@ -9,6 +9,26 @@ Home-Bildschirm starten: Vollbild, ohne Safari-Leisten, und es funktioniert auch
 
 ---
 
+## Strecken
+
+Nach „LOS GEHT'S!" kommt zuerst die **Streckenwahl**, dann die Autowahl. Die zuletzt
+gewählte Strecke, das Auto und die Schwierigkeit werden gemerkt.
+
+| Strecke | Charakter |
+| --- | --- |
+| 🌴 **Dschungel** | Breit und verzeihend. Riesenpilze, Palmen, Urwaldriesen. Der Mega-Sprung kommt gleich nach dem Start. |
+| 🌵 **Wüsten-Canyon** | Klettert 11 m auf eine Mesa und wieder runter. Enger, mehr Sand, mehr Drift. |
+| 🏝️ **Palmen-Insel** | Flach und flüssig, rundherum Meer. Die leichteste zum Üben. |
+
+## Raus aus dem Rennen
+
+Oben links im Rennen liegt **⏸**. Dahinter: weiterfahren, nochmal starten, anderes
+Auto, andere Strecke, zurück zum Menü. Am Schreibtisch tut **Esc** oder **P** dasselbe.
+Das Rennen friert ein, solange das Menü offen ist — kein Neuladen nötig, wenn die
+falsche Strecke oder das falsche Auto erwischt wurde.
+
+---
+
 ## Steuerung
 
 Rechts liegen immer **GAS**, **BREMSE** (hält man sie im Stand weiter, fährt man rückwärts),
@@ -95,9 +115,10 @@ Nur die Werte eintragen, die anders sein sollen. Die Struktur steht in
 npm install
 npm run dev          # Dev-Server, auch über die LAN-IP erreichbar
 npm run test         # Physik- und Strecken-Tests (kein Browser nötig)
+                     # tracks.test.ts prüft JEDE registrierte Strecke
 npm run build        # Typecheck + Produktions-Build
 npm run smoke        # Headless-Browsertest gegen den Build
-npm run screenshots  # Screenshots aus dem Build
+npm run screenshots  # Screenshots aus dem Build, eine Fahraufnahme pro Strecke
 npm run icons        # Icons neu erzeugen
 ```
 
@@ -144,7 +165,8 @@ Zwei Regeln, die eingehalten werden müssen:
    Objekte — dadurch ist das Fahrverhalten ohne Browser messbar (siehe `tests/`).
 2. Registries werden per Glob gefüllt. **Ein neues Auto ist eine neue Datei in
    `src/vehicles/defs/`. Eine neue Welt ist eine neue Datei in `src/track/tracks/`.**
-   Sonst ändert sich nirgends Code.
+   Sonst ändert sich nirgends Code — die neue Strecke steht sofort im Auswahlbildschirm
+   und wird von `tests/tracks.test.ts` mitgeprüft.
 
 ### Zwei tragende Ideen
 
@@ -156,3 +178,22 @@ KI-Ideallinie und Respawn. Die Mittellinie zu ändern verschiebt die ganze Strec
 **Fahrzeuge referenzieren das Tuning als Multiplikatoren, nie als Absolutwerte.**
 `fire.ts` sagt `accelMul: 1.12`, nicht `accel: 34`. Dadurch bewegt der globale Regler
 alle vier Autos gemeinsam, jedes behält aber seinen Charakter.
+
+### Wie die Landschaft so groß sein kann
+
+Rund 400 Pflanzen und Felsen pro Strecke, dazu Berge bis zum Horizont — und trotzdem
+bleibt das Budget bei rund 40 Draw-Calls und 80 000 Dreiecken (der Smoke-Test prüft
+beides). Drei Entscheidungen tragen das:
+
+- **Eine InstancedMesh pro Prop-Typ.** Ob zehn oder tausend Riesenpilze im Level
+  stehen, kostet gleich viel. Deshalb hat jede Strecke höchstens neun Prop-Typen —
+  die Typ-Anzahl *ist* die Draw-Call-Anzahl.
+- **`tint` statt neuer Geometrie.** `PropPlacement.tint` läuft über
+  `InstancedMesh.instanceColor` und multipliziert die Vertex-Farbe. Ein Wald aus
+  einer einzigen Geometrie bekommt so hundert Grüntöne, gratis, im selben Batch.
+- **Der Horizont wandert mit der Kamera.** Boden, Berge und Wolken liegen in *einer*
+  zusammengefassten Geometrie (`render/Backdrop.ts`), die pro Bild auf die Kamera-XZ
+  gesetzt wird. Sie geht nie aus, muss nicht riesig sein und kostet einen Draw-Call.
+
+Die Segmentzahlen in `track/props.ts` sind deshalb ein Budget, keine Detailstufe:
+jedes Dreieck dort wird mit ein paar hundert multipliziert.

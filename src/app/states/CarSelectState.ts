@@ -10,10 +10,12 @@ import {
   subheading,
   type ScreenHandle,
 } from '../../ui/screens';
+import { saveDifficulty, saveVehicleId } from '../prefs';
+import { getTrack } from '../../track/registry';
 import type { GameContext } from '../Game';
 import type { GameState } from '../StateMachine';
-import { MenuState } from './MenuState';
 import { RaceState } from './RaceState';
+import { TrackSelectState } from './TrackSelectState';
 
 export class CarSelectState implements GameState {
   readonly name = 'carSelect';
@@ -26,7 +28,8 @@ export class CarSelectState implements GameState {
     this.screen = createScreen(this.ctx.screens);
     const el = this.screen.el;
 
-    el.append(heading('Wähle dein Auto'));
+    const track = getTrack(this.ctx.session.trackId);
+    el.append(heading('Wähle dein Auto'), subheading(`${track.emoji} ${track.nameDe}`));
 
     const blurb = paragraph('');
     const grid = document.createElement('div');
@@ -38,6 +41,7 @@ export class CarSelectState implements GameState {
       const def = VEHICLES[index];
       if (!def) return;
       this.ctx.session.vehicleId = def.id;
+      saveVehicleId(def.id);
       blurb.textContent = def.blurbDe;
       tiles.forEach((tile, i) => tile.classList.toggle('selected', i === index));
     };
@@ -79,6 +83,7 @@ export class CarSelectState implements GameState {
 
     const selectDifficulty = (id: DifficultyId) => {
       this.ctx.session.difficulty = id;
+      saveDifficulty(id);
       for (const [key, button] of diffButtons) button.classList.toggle('selected', key === id);
     };
 
@@ -145,9 +150,9 @@ export class CarSelectState implements GameState {
         this.ctx.go((c) => new RaceState(c));
       }),
       bigButton(
-        'Zurück',
+        'Andere Strecke',
         () => {
-          this.ctx.go((c) => new MenuState(c));
+          this.ctx.go((c) => new TrackSelectState(c));
         },
         true,
       ),

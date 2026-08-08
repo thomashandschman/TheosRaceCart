@@ -67,31 +67,57 @@ await page.goto(`http://localhost:${PORT}${BASE}?cheat=1`, { waitUntil: 'network
 await page.waitForSelector('.screen');
 await shot('01-menu');
 
+// TRACK lets one world be captured on its own: `npm run screenshots -- out
+// desert02`. Without it, every registered track gets a driving shot.
+const only = process.argv[3];
+
 await page.getByText('LOS GEHT’S!').click();
-await page.waitForSelector('.car-grid');
-await page.locator('.car-tile').nth(1).click();
-await shot('02-car-select');
+await page.waitForSelector('.track-grid');
+await shot('02-track-select');
 
-await page.getByText('RENNEN STARTEN').click();
-await page.waitForTimeout(1500);
-await shot('03-countdown');
+const trackCount = await page.locator('.track-tile').count();
 
-await page.waitForTimeout(3000);
-await page.keyboard.down('ArrowUp');
-await page.waitForTimeout(2600);
-await shot('04-driving');
-await page.waitForTimeout(1400);
-await shot('05-jump');
+for (let i = 0; i < trackCount; i++) {
+  const name = await page.locator('.track-tile').nth(i).locator('.track-name').textContent();
+  const slug = (name ?? String(i)).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  if (only && slug !== only) continue;
 
-// Mega mode: transformation, aura, FOV punch, and flight.
-await page.keyboard.press('KeyM');
-await page.waitForTimeout(700);
-await shot('06-mega');
-await page.keyboard.down('Space'); // hold to climb
-await page.waitForTimeout(1600);
-await shot('07-mega-flight');
-await page.keyboard.up('Space');
-await page.keyboard.up('ArrowUp');
+  await page.locator('.track-tile').nth(i).click();
+  await page.getByText('WEITER', { exact: true }).click();
+  await page.waitForSelector('.car-grid');
+  await page.locator('.car-tile').nth(1).click();
+  if (i === 0) await shot('03-car-select');
+
+  await page.getByText('RENNEN STARTEN').click();
+  await page.waitForTimeout(1500);
+  if (i === 0) await shot('04-countdown');
+
+  await page.waitForTimeout(3000);
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(2600);
+  await shot(`10-${slug}-driving`);
+  await page.waitForTimeout(1400);
+  await shot(`11-${slug}-jump`);
+
+  if (i === 0) {
+    // Mega mode: transformation, aura, FOV punch, and flight. From up there
+    // you can also see how far the world actually reaches.
+    await page.keyboard.press('KeyM');
+    await page.waitForTimeout(700);
+    await shot('05-mega');
+    await page.keyboard.down('Space'); // hold to climb
+    await page.waitForTimeout(1800);
+    await shot('06-mega-flight');
+    await page.keyboard.up('Space');
+  }
+  await page.keyboard.up('ArrowUp');
+
+  await page.locator('#btn-pause').click();
+  await page.waitForSelector('.screen.translucent');
+  if (i === 0) await shot('07-pause');
+  await page.getByText('Andere Strecke').click();
+  await page.waitForSelector('.track-grid');
+}
 
 await browser.close();
 server.close();

@@ -29,10 +29,13 @@ import { ELEMENTS } from '../../vehicles/VehicleDef';
 import { getVehicle, VEHICLES } from '../../vehicles/registry';
 import { Vehicle } from '../../vehicles/Vehicle';
 import { createDevPanel, type DevPanelHandle } from '../../ui/devPanel';
-import type { ScreenHandle } from '../../ui/screens';
+import { bigButton, createScreen, heading, row, subheading, type ScreenHandle } from '../../ui/screens';
 import type { GameContext } from '../Game';
 import type { GameState } from '../StateMachine';
+import { CarSelectState } from './CarSelectState';
+import { MenuState } from './MenuState';
 import { ResultsState, type RaceResult } from './ResultsState';
+import { TrackSelectState } from './TrackSelectState';
 
 type Phase = 'countdown' | 'racing' | 'finished';
 
@@ -54,6 +57,15 @@ export class RaceState implements GameState {
   private devPanel: DevPanelHandle | null = null;
   private pauseScreen: ScreenHandle | null = null;
 
+  /**
+   * Paused from the HUD. Deliberately NOT `loop.setPaused`: that flag is owned
+   * by the browser's visibility events, which would silently un-pause the race
+   * the next time the window regained focus. Skipping `fixed()` freezes the
+   * simulation while the world carries on rendering behind the menu.
+   */
+  private paused = false;
+  private pauseButton: HTMLElement | null = null;
+
   private phase: Phase = 'countdown';
   private countdown = 0;
   private lastCountdownShown = -1;
@@ -65,6 +77,17 @@ export class RaceState implements GameState {
   private unsubscribes: (() => void)[] = [];
   private unlockAudio = () => {
     this.audio.unlock();
+  };
+
+  private readonly onPauseTap = (e: Event) => {
+    e.preventDefault();
+    this.togglePause();
+  };
+
+  private readonly onKeyDown = (e: KeyboardEvent) => {
+    if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+    e.preventDefault();
+    this.togglePause();
   };
 
   constructor(private readonly ctx: GameContext) {}
@@ -91,6 +114,8 @@ export class RaceState implements GameState {
       fogNear: ambient.fogNear ?? DEFAULT_AMBIENT.fogNear,
       fogFar: ambient.fogFar ?? DEFAULT_AMBIENT.fogFar,
       sunDir: ambient.sunDir ?? DEFAULT_AMBIENT.sunDir,
+      sunIntensity: ambient.sunIntensity ?? DEFAULT_AMBIENT.sunIntensity,
+      hemiIntensity: ambient.hemiIntensity ?? DEFAULT_AMBIENT.hemiIntensity,
     });
 
     this.particles = createParticles();
@@ -116,12 +141,19 @@ export class RaceState implements GameState {
     window.addEventListener('pointerdown', this.unlockAudio, { once: true });
 
     this.phase = 'countdown';
+    this.paused = false;
     this.countdown = T.race.countdown + 1;
     this.lastCountdownShown = -1;
     this.raceTime = 0;
     this.finishedCount = 0;
     this.results = [];
     resetFreeze();
+
+    // Getting back out of a race must never need a reload: the HUD's pause
+    // button is the way to the menu, and Escape does the same at a desk.
+    this.pauseButton = document.getElementById('btn-pause');
+    this.pauseButton?.addEventListener('pointerup', this.onPauseTap);
+    window.addEventListener('keydown', this.onKeyDown);
 
     ctx.hud.setVisible(true);
     ctx.hud.setAttackReady(false, 0);
@@ -226,10 +258,52 @@ export class RaceState implements GameState {
     );
   }
 
+  /* -------------------------------------------------------------- pause --- */
+
+  private togglePause(): void {
+    if (this.phase === 'finished') return;
+    if (this.pauseScreen) this.closePause();
+    else this.openPause();
+  }
+
+  private openPause(): void {
+    if (this.pauseScreen) return;
+    const ctx = this.ctx;
+
+    this.paused = true;
+    // Whatever fingers were on the pedals are not on them any more.
+    ctx.touch.release();
+    resetInput(ctx.input);
+    this.audio.stopAll();
+
+    const track = getTrack(ctx.session.trackId);
+    this.pauseScreen = createScreen(ctx.screens, true);
+    this.pauseScreen.el.append(
+      heading('PAUSE'),
+      subheading(`${track.emoji} ${track.nameDe}`),
+      bigButton('WEITER FAHREN', () => this.closePause()),
+      row(
+        bigButton('Nochmal starten', () => ctx.go((c) => new RaceState(c)), true),
+        bigButton('Anderes Auto', () => ctx.go((c) => new CarSelectState(c)), true),
+      ),
+      row(
+        bigButton('Andere Strecke', () => ctx.go((c) => new TrackSelectState(c)), true),
+        bigButton('Zum Menü', () => ctx.go((c) => new MenuState(c)), true),
+      ),
+    );
+  }
+
+  private closePause(): void {
+    this.pauseScreen?.remove();
+    this.pauseScreen = null;
+    this.paused = false;
+    resetInput(this.ctx.input);
+  }
+
   /* -------------------------------------------------------------- fixed --- */
 
   fixed(dt: number): void {
-    if (this.ctx.portrait) return;
+    if (this.ctx.portrait || this.paused) return;
 
     if (this.phase === 'countdown') {
       this.tickCountdown(dt);
@@ -433,6 +507,14 @@ export class RaceState implements GameState {
       return;
     }
 
+    // The horizon has to be told where the camera is before anything else
+    // reads the scene, or it lags a frame behind and visibly slides.
+    this.meshes.backdrop.follow(ctx.renderer.camera.position.x, ctx.renderer.camera.position.z);
+
+    // Paused: keep drawing the world behind the menu, but freeze everything
+    // that would move, spin or make a noise.
+    if (this.paused) return;
+
     for (const vehicle of this.vehicles) {
       vehicle.sync(alpha, dt);
       applyDestructionVisuals(vehicle.state, vehicle.view);
@@ -511,6 +593,9 @@ export class RaceState implements GameState {
     const ctx = this.ctx;
 
     window.removeEventListener('pointerdown', this.unlockAudio);
+    window.removeEventListener('keydown', this.onKeyDown);
+    this.pauseButton?.removeEventListener('pointerup', this.onPauseTap);
+    this.pauseButton = null;
     for (const unsubscribe of this.unsubscribes) unsubscribe();
     this.unsubscribes.length = 0;
     clearEvents();
@@ -518,6 +603,7 @@ export class RaceState implements GameState {
 
     this.audio.stopAll();
     this.pauseScreen?.remove();
+    this.pauseScreen = null;
     this.devPanel?.dispose();
 
     for (const vehicle of this.vehicles) {

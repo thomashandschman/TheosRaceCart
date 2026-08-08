@@ -1,3 +1,4 @@
+import { arches, scatter } from '../scatter';
 import type { ItemPlacement, PropPlacement, TrackDef } from '../TrackDef';
 
 /**
@@ -10,38 +11,71 @@ import type { ItemPlacement, PropPlacement, TrackDef } from '../TrackDef';
  * section.
  *
  * Track is 15 m wide (halfWidth 7.5) — generous on purpose.
+ *
+ * The world around it is authored in LAYERS: undergrowth right at the verge,
+ * then a wall of palms and giant mushrooms, then canopy trees receding into the
+ * fog. Everything is one InstancedMesh per type, so all of it together is about
+ * eight draw calls no matter how many thousands of plants there are.
  */
 
-/** Trees and rocks along both verges, generated rather than hand-placed. */
-function scatterProps(): PropPlacement[] {
-  const out: PropPlacement[] = [];
-  const count = 76;
+/** Greens to tint the canopy with, so no two trees are the same shade. */
+const LEAF_TINTS = [0xffffff, 0xe6f2d8, 0xd2e8bc, 0xf2f7e4, 0xc8dfae, 0xeaf5e0];
+const TRUNK_TINTS = [0xffffff, 0xf0e2d0, 0xdfcbb2, 0xffeedd];
+const CAP_TINTS = [0xffffff, 0xffd9d0, 0xffb8a8, 0xf0e2ff, 0xffeaa8];
 
-  for (let i = 0; i < count; i++) {
-    const s = i / count;
-    // Deterministic pseudo-jitter: no RNG, so the track is identical every run.
-    const jitter = Math.sin(i * 12.9898) * 43758.5453;
-    const r = jitter - Math.floor(jitter);
-    const r2 = Math.abs(Math.sin(i * 78.233 + 1.7));
+function jungleProps(): PropPlacement[] {
+  return [
+    ...scatter(0x1a2b3c, [
+      // Undergrowth hugging the verge: low, so nothing hides the racing line.
+      {
+        kinds: [
+          { type: 'fern', weight: 3, scale: [0.8, 1.6], tints: LEAF_TINTS },
+          { type: 'bush', weight: 2, scale: [0.7, 1.4], tints: LEAF_TINTS },
+          { type: 'flower', weight: 2, scale: [0.8, 1.5], tints: CAP_TINTS },
+        ],
+        count: 95,
+        u: [12, 26],
+      },
+      // The fun layer: giant mushrooms and palms, close enough to read at speed.
+      {
+        kinds: [
+          { type: 'mushroom', weight: 3, scale: [0.9, 2.1], tints: CAP_TINTS },
+          { type: 'palm', weight: 3, scale: [0.9, 1.5], tints: TRUNK_TINTS },
+          { type: 'rock', weight: 1, scale: [0.8, 1.8] },
+        ],
+        count: 110,
+        u: [20, 48],
+        outwardBias: 0.4,
+      },
+      // Canopy giants, receding into the fog.
+      {
+        kinds: [
+          { type: 'jungleTree', weight: 4, scale: [0.8, 1.5], tints: LEAF_TINTS },
+          { type: 'palm', weight: 2, scale: [1.0, 1.9], tints: TRUNK_TINTS },
+          { type: 'mushroom', weight: 1, scale: [1.4, 2.8], tints: CAP_TINTS },
+        ],
+        count: 115,
+        u: [46, 130],
+        outwardBias: 0.6,
+      },
+      // A thin far layer so the treeline reaches the fog rather than stopping.
+      {
+        kinds: [{ type: 'jungleTree', scale: [1.1, 2.0], tints: LEAF_TINTS }],
+        count: 55,
+        u: [130, 260],
+        outwardBias: 0.7,
+      },
+      // A handful of balloons over the jungle. The geometry floats 26 m up.
+      {
+        kinds: [{ type: 'balloon', scale: [0.9, 1.5], tints: [0xffffff, 0xd8f0ff, 0xffe6c8] }],
+        count: 6,
+        u: [70, 170],
+      },
+    ]),
 
-    const side = i % 2 === 0 ? 1 : -1;
-    const u = side * (11 + r * 16);
-
-    let type: PropPlacement['type'] = 'tree';
-    if (r2 > 0.78) type = 'rock';
-    else if (r2 > 0.5) type = 'palm';
-    else if (r2 < 0.16) type = 'bush';
-
-    out.push({ type, s, u, yaw: r * Math.PI * 2, scale: 0.8 + r2 * 0.7 });
-  }
-
-  // Gateway arches so the speed reads as speed. Kept clear of the landing zone.
-  for (const s of [0.06, 0.24, 0.44, 0.68, 0.88]) {
-    out.push({ type: 'archLeft', s, u: -9.2 });
-    out.push({ type: 'archRight', s, u: 9.2 });
-  }
-
-  return out;
+    // Gateway arches so the speed reads as speed. Kept clear of the landing zone.
+    ...arches([0.06, 0.24, 0.44, 0.68, 0.88]),
+  ];
 }
 
 /** Item boxes in rows of three across the track, plus two mega-star spots. */
@@ -65,7 +99,10 @@ function itemLayout(): ItemPlacement[] {
 const jungle01: TrackDef = {
   id: 'jungle01',
   nameDe: 'Dschungel',
+  emoji: '🌴',
+  blurbDe: 'Breit, grün und voller Riesenpilze. Der Mega-Sprung kommt gleich nach dem Start.',
   theme: 'jungle',
+  order: 1,
 
   // Closed loop, roughly 1 km. Y climbs gently through the top section so the
   // track is not a flat pancake; the straight and the landing zone stay level.
@@ -153,19 +190,34 @@ const jungle01: TrackDef = {
     { kind: 'moving', s: 0.47, u: 0, size: [14, 3.4, 11], phase: 0, period: 7.4 },
   ],
 
-  props: scatterProps(),
+  props: jungleProps(),
   items: itemLayout(),
 
   ambient: {
     sky: 0x8fd4e8,
     ground: 0x2f6d2a,
     fogColor: 0x9fd8ea,
-    fogNear: 110,
-    fogFar: 320,
+    // Pushed way out from the original 110/320: the point of the scenery is
+    // that you can SEE it. Everything past this fades into the sky colour.
+    fogNear: 150,
+    fogFar: 520,
     sunDir: [0.42, 0.86, 0.3],
     roadColor: 0x4a4a52,
     kerbA: 0xcb0f13,
     kerbB: 0xf2f2f2,
+  },
+
+  scenery: {
+    groundFar: 0x357a30,
+    mounds: 24,
+    moundColor: 0x2a6428,
+    hills: 28,
+    hillColor: 0x3f7a4a,
+    hillColorAlt: 0x336343,
+    hillHeight: [30, 78],
+    hillRadius: 330,
+    clouds: 16,
+    cloudColor: 0xffffff,
   },
 };
 

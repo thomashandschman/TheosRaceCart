@@ -18,17 +18,37 @@
  * A new world is therefore one data file plus one theme module.
  */
 
-export type ThemeId = 'jungle' | 'space' | 'sea' | 'volcano' | 'night';
+export type ThemeId = 'jungle' | 'desert' | 'beach' | 'space' | 'sea' | 'volcano' | 'night';
 
 export type PropId =
+  // forest
   | 'tree'
+  | 'pine'
+  | 'jungleTree'
   | 'palm'
-  | 'rock'
+  // undergrowth and fun
+  | 'mushroom'
+  | 'fern'
+  | 'flower'
   | 'bush'
+  // stone
+  | 'rock'
+  | 'boulder'
+  | 'stoneRing'
+  // desert
+  | 'cactus'
+  | 'cactusBall'
+  // built
+  | 'hut'
+  | 'totem'
+  | 'parasol'
+  | 'banner'
+  | 'crystal'
+  | 'balloon'
+  // track furniture
   | 'post'
   | 'sign'
-  | 'archLeft'
-  | 'archRight';
+  | 'arch';
 
 export type SurfaceId = 'normal' | 'sand' | 'ice' | 'slime' | 'boost';
 
@@ -61,6 +81,13 @@ export interface PropPlacement {
   u: number;
   yaw?: number;
   scale?: number;
+  /**
+   * Per-instance colour MULTIPLIER, applied through `InstancedMesh.instanceColor`.
+   * `0xffffff` is "exactly as authored". This is what makes a forest of one
+   * geometry not look like a forest of one geometry — and it is free, because
+   * the whole scattering is still a single draw call.
+   */
+  tint?: number;
 }
 
 export interface RampPlacement {
@@ -104,15 +131,56 @@ export interface TrackAmbient {
   fogNear?: number;
   fogFar?: number;
   sunDir?: [number, number, number];
+  sunIntensity?: number;
+  hemiIntensity?: number;
   roadColor?: number;
   kerbA?: number;
   kerbB?: number;
 }
 
+/**
+ * The world BEYOND the verge: the flat ground that stops the map ending in mid
+ * air, plus a ring of distant hills and a few clouds.
+ *
+ * All of it is baked into one merged mesh and translated with the camera, so
+ * the whole horizon costs exactly one draw call and never runs out.
+ */
+export interface TrackScenery {
+  /** Flat ground colour past the verge apron. */
+  groundFar?: number;
+  /** Flat ground either side of the track, at road level. Metres. */
+  vergeWidth?: number;
+  /**
+   * Slope from the verge down to the flat world beyond. Together with
+   * `vergeWidth` this is where the shoreline of an island track sits.
+   */
+  apronWidth?: number;
+  /** Number of hills in the horizon ring. 0 disables it. */
+  hills?: number;
+  hillColor?: number;
+  hillColorAlt?: number;
+  /** [min, max] hill height in metres. */
+  hillHeight?: [number, number];
+  /** Distance of the horizon ring from the camera, in metres. */
+  hillRadius?: number;
+  /** Number of cloud puffs. 0 disables them. */
+  clouds?: number;
+  cloudColor?: number;
+  /** Extra mound layer between the verge and the horizon. */
+  mounds?: number;
+  moundColor?: number;
+}
+
 export interface TrackDef {
   id: string;
   nameDe: string;
+  /** Shown on the track-select tile. */
+  emoji: string;
+  /** One short line of simple German for the track-select tile. */
+  blurbDe: string;
   theme: ThemeId;
+  /** Sort order on the selection screen; lower comes first. */
+  order?: number;
   /** Overrides `T.race.laps` for this track. */
   laps?: number;
 
@@ -137,6 +205,7 @@ export interface TrackDef {
   hazards?: HazardBand[];
 
   ambient?: TrackAmbient;
+  scenery?: TrackScenery;
 }
 
 /** Grip multipliers per surface — one place, so a new surface is one line. */
