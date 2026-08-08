@@ -70,6 +70,58 @@ beforeEach(() => {
   resetTuning();
 });
 
+describe('steering direction', () => {
+  /**
+   * The convention that everything else depends on: `steer > 0` means RIGHT.
+   *
+   * It was wrong for a while — three's basis is -Z-forward, so an increasing
+   * yaw actually turns LEFT — and the result was that the button and drag
+   * schemes steered the opposite way to their own labels. Nothing caught it,
+   * because every other test drives in a straight line.
+   */
+  function headingAfterSteering(steerValue: number): { x: number; z: number } {
+    const track = new TrackRuntime(jungle01, 3);
+    const car = createVehicleState(lightning, 0, true);
+    // Dead centre of the straight, not a grid slot: the grid is offset to one
+    // side, so one direction would reach the barrier long before the other and
+    // the comparison would measure the wall rather than the steering.
+    const START_S = 0.06;
+    const spot = track.worldAt(START_S, 0);
+    placeVehicle(car, spot.x, spot.y, spot.z, track.spline.headingAt(START_S));
+    track.project(car);
+
+    const inp = createInput();
+    inp.throttle = 1;
+
+    // Get some speed first: steering authority fades out at low speed.
+    for (let i = 0; i < 90; i++) vehicleStep(car, lightning.handling, inp, track, FIXED_DT);
+
+    const startX = car.pos.x;
+    const startZ = car.pos.z;
+    inp.steer = steerValue;
+    for (let i = 0; i < 40; i++) vehicleStep(car, lightning.handling, inp, track, FIXED_DT);
+
+    return { x: car.pos.x - startX, z: car.pos.z - startZ };
+  }
+
+  it('turns right for a positive steer value', () => {
+    // The grid faces +X along the start straight, so "right" is +Z.
+    const moved = headingAfterSteering(1);
+    expect(moved.z).toBeGreaterThan(0.5);
+  });
+
+  it('turns left for a negative steer value', () => {
+    const moved = headingAfterSteering(-1);
+    expect(moved.z).toBeLessThan(-0.5);
+  });
+
+  it('is symmetric', () => {
+    const right = headingAfterSteering(1);
+    const left = headingAfterSteering(-1);
+    expect(right.z).toBeCloseTo(-left.z, 1);
+  });
+});
+
 describe('driving', () => {
   it('accelerates briskly and settles at a readable top speed', () => {
     const frames = driveStraight(6);

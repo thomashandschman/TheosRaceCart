@@ -237,9 +237,20 @@ if (dragBox) {
   await page.mouse.move(cx + 120, cy, { steps: 8 });
   await page.waitForTimeout(200);
   const dragged = await sample();
-  await page.mouse.up();
   note(dragged.mode === 'drag', 'drag mode is selectable and persists', dragged.mode);
   note(dragged.steer > 0.5, 'dragging right steers right', `steer ${dragged.steer}`);
+
+  // The end-to-end check that actually matters, and the one that was missing:
+  // does a positive steer VALUE move the car to the right on the track? `u` is
+  // the lateral offset from the centreline, positive to the right of travel.
+  // Asserting the value alone let an inverted physics sign ship twice.
+  await page.keyboard.down('ArrowUp');
+  const uBefore = Number(/u (-?[\d.]+)/.exec((await sample()).text)?.[1] ?? '0');
+  await page.waitForTimeout(1400);
+  const uAfter = Number(/u (-?[\d.]+)/.exec((await sample()).text)?.[1] ?? '0');
+  await page.keyboard.up('ArrowUp');
+  await page.mouse.up();
+  note(uAfter > uBefore + 0.5, 'steering right actually moves the car right', `u ${uBefore} -> ${uAfter}`);
 } else {
   note(false, 'drag zone is present');
 }

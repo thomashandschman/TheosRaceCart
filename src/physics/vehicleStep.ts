@@ -132,7 +132,16 @@ export function vehicleStep(
     yawRate = C.airSteer * inp.steer; // style spin only; velocity is unaffected
   }
 
-  v.yaw += yawRate * dt;
+  // Sign convention: `steer > 0` means STEER RIGHT.
+  //
+  // With three's -Z-forward basis, forward = (-sin yaw, -cos yaw), so an
+  // INCREASING yaw swings the nose toward -X — i.e. to the left. The yaw
+  // integration is therefore negated, so that the value every controller
+  // produces means what its name says. Getting this backwards silently
+  // inverted the button and drag schemes, and it is not the kind of thing a
+  // headless test notices unless it is asserted outright — see
+  // tests/physics.test.ts.
+  v.yaw -= yawRate * dt;
 
   /* --------------------------------------------------------------- grip --- */
 
