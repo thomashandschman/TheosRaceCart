@@ -30,9 +30,10 @@ export const STEERING_LABELS: Record<SteeringMode, string> = {
 };
 
 export const STEERING_HINTS: Record<SteeringMode, string> = {
-  buttons: 'Zwei große Pfeiltasten links.',
-  tilt: 'Handy kippen wie ein Lenkrad.',
-  drag: 'Daumen links aufsetzen und ziehen.',
+  buttons: 'Zwei große Pfeiltasten links, Fahrhebel rechts.',
+  // Nothing on screen steers, so everything else moves under the left thumb.
+  tilt: 'Handy kippen wie ein Lenkrad. Fahrhebel und Knöpfe wandern nach links.',
+  drag: 'Daumen links aufsetzen und ziehen, Fahrhebel rechts.',
 };
 
 const MODE_KEY = 'megaracers.steering.v1';

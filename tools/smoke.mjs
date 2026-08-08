@@ -122,7 +122,9 @@ const sample = async () =>
     const tris = Number(/tris (\d+)/.exec(text)?.[1] ?? '0');
     const steer = Number(/steer (-?[\d.]+)/.exec(text)?.[1] ?? '0');
     const mode = /steer -?[\d.]+ \((\w+)\)/.exec(text)?.[1] ?? '';
-    return { text, speed, fps, calls, tris, steer, mode, airborne: text.includes('AIR') };
+    // Signed forward speed: the only readout that tells reversing from driving.
+    const vf = Number(/vf (-?[\d.]+)/.exec(text)?.[1] ?? '0');
+    return { text, speed, vf, fps, calls, tris, steer, mode, airborne: text.includes('AIR') };
   });
 
 // Hold throttle and drive down the straight into the big ramp.
@@ -238,6 +240,62 @@ if (leftBox && rightBox) {
   note(steeringLeft.speed > 20, 'steering works while the throttle is held', `${steeringLeft.speed} km/h`);
 }
 
+// --- drive lever ------------------------------------------------------------
+// One control for forwards and backwards. The failure that matters is an
+// inverted lever, so this drives it for real rather than reading a value.
+const driveBox = await page.locator('#drive').boundingBox();
+note(
+  !!driveBox && driveBox.height >= 130 && driveBox.width >= 70,
+  'the drive lever is big enough for a small thumb',
+  driveBox ? `${Math.round(driveBox.width)}x${Math.round(driveBox.height)} px` : 'missing',
+);
+
+if (driveBox) {
+  const leverX = driveBox.x + driveBox.width / 2;
+  const leverTop = driveBox.y + driveBox.height * 0.1;
+  const leverBottom = driveBox.y + driveBox.height * 0.9;
+
+  // Push it up: the car has to accelerate forwards.
+  await page.mouse.move(leverX, leverTop);
+  await page.mouse.down();
+  await page.waitForTimeout(1500);
+  const pushedUp = await sample();
+  note(pushedUp.vf > 20, 'pushing the lever up drives forwards', `vf ${pushedUp.vf} km/h`);
+
+  // Let go: nothing pressed has to mean the car is not being driven, so it
+  // coasts down instead of holding speed.
+  await page.mouse.up();
+  await page.waitForTimeout(2000);
+  const released = await sample();
+  note(
+    released.vf < pushedUp.vf - 5,
+    'letting go of the lever stops driving',
+    `vf ${pushedUp.vf} -> ${released.vf} km/h`,
+  );
+
+  // Pull it down: brakes out of the roll, then reverses. Polled rather than
+  // sampled once, because how long the braking phase lasts depends on how fast
+  // the car happened to be going when the lever went down.
+  await page.mouse.move(leverX, leverBottom);
+  await page.mouse.down();
+  let reverseVf = 0;
+  for (let i = 0; i < 40; i++) {
+    await page.waitForTimeout(100);
+    reverseVf = Math.min(reverseVf, (await sample()).vf);
+    if (reverseVf < -2) break;
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+  note(reverseVf < -2, 'pulling the lever down moves the car backwards', `vf ${reverseVf} km/h`);
+
+  const afterRelease = await sample();
+  note(
+    Math.abs(afterRelease.vf) < Math.abs(reverseVf) + 1,
+    'releasing from reverse does not keep the car rolling back',
+    `vf ${afterRelease.vf} km/h`,
+  );
+}
+
 // --- pause: getting back out of a race --------------------------------------
 // The whole point is that a wrong pick is recoverable without a reload.
 await page.locator('#btn-pause').click();
@@ -312,6 +370,54 @@ if (dragBox) {
 } else {
   note(false, 'drag zone is present');
 }
+
+// --- steering: tilt mode moves everything to the left thumb ------------------
+// Headless Chromium has no accelerometer, so the steering itself cannot be
+// exercised — but the LAYOUT can, and that is the part that changed: with the
+// phone doing the steering, the drive lever and every action button belong
+// under the left thumb and the tilt panel takes the right.
+await page.evaluate(() => {
+  localStorage.setItem('megaracers.steering.v1', 'tilt');
+});
+await page.reload({ waitUntil: 'networkidle' });
+await page.waitForSelector('.screen');
+await page.getByText('LOS GEHT’S!').click();
+await page.waitForSelector('.track-grid');
+await page.getByText('WEITER', { exact: true }).click();
+await page.waitForSelector('.car-grid');
+await page.getByText('RENNEN STARTEN').click();
+await page.waitForTimeout(1000);
+
+const viewport = page.viewportSize();
+const midX = viewport.width / 2;
+const centreOf = async (selector) => {
+  const box = await page.locator(selector).boundingBox();
+  return box ? box.x + box.width / 2 : null;
+};
+
+const padX = await centreOf('#pad');
+const tiltX = await centreOf('#steer-tilt');
+const leverX = await centreOf('#drive');
+const megaX = await centreOf('#btn-mega');
+
+note(padX !== null && padX < midX, 'tilt mode: the action pad sits on the left', `x ${Math.round(padX ?? -1)} of ${viewport.width}`);
+note(leverX !== null && leverX < midX, 'tilt mode: the drive lever is on the left', `x ${Math.round(leverX ?? -1)}`);
+note(megaX !== null && megaX < midX, 'tilt mode: the action buttons are on the left', `x ${Math.round(megaX ?? -1)}`);
+note(tiltX !== null && tiltX > midX, 'tilt mode: the tilt panel takes the right', `x ${Math.round(tiltX ?? -1)}`);
+// Mirrored, not merely moved: the lever stays at the outer edge under the thumb.
+note(
+  leverX !== null && megaX !== null && leverX < megaX,
+  'tilt mode: the layout is mirrored, lever outermost',
+  `lever ${Math.round(leverX ?? -1)} < mega ${Math.round(megaX ?? -1)}`,
+);
+// Nothing may overlap: a lever under the pause button is a lost race.
+const padBox = await page.locator('#pad').boundingBox();
+const tiltBox = await page.locator('#steer-tilt').boundingBox();
+note(
+  !!padBox && !!tiltBox && padBox.x + padBox.width <= tiltBox.x,
+  'tilt mode: the two halves do not overlap',
+  padBox && tiltBox ? `pad ends ${Math.round(padBox.x + padBox.width)}, panel starts ${Math.round(tiltBox.x)}` : 'missing',
+);
 
 // Put it back, so the run leaves the default in place.
 await page.evaluate(() => {

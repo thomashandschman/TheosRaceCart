@@ -63,6 +63,9 @@ export const RANGES: Record<string, RangeDef> = {
   'input.dragReturn': { min: 1, max: 30, step: 0.5 },
   'input.tiltFullLockDeg': { min: 8, max: 60, step: 1 },
   'input.tiltSmoothing': { min: 2, max: 30, step: 0.5 },
+  'input.driveDeadzone': { min: 0, max: 0.4, step: 0.01 },
+  'input.driveFullThrow': { min: 0.3, max: 1, step: 0.02 },
+  'input.driveReturn': { min: 2, max: 40, step: 0.5 },
 };
 
 /** Sections the panel shows first — the ones a game director actually wants. */

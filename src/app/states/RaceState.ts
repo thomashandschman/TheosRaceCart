@@ -166,8 +166,12 @@ export class RaceState implements GameState {
       const p = this.states[0];
       if (!p) return '';
       const ctx = this.ctx;
+      // `vf` is SIGNED, unlike the HUD's speed: it is the only readout that can
+      // tell reversing from driving, which is what the drive lever needs.
+      const vf = (p.vel.x * -Math.sin(p.yaw) + p.vel.z * -Math.cos(p.yaw)) * 3.6;
       return (
         `spd ${(Math.hypot(p.vel.x, p.vel.z) * 3.6).toFixed(0)} ` +
+        `vf ${vf.toFixed(0)} ` +
         `s ${p.s.toFixed(3)} u ${p.u.toFixed(1)} ` +
         `${p.onGround ? 'ground' : 'AIR'}${p.drifting ? ' drift' : ''}` +
         `${p.mega ? ' MEGA' : ''}\n` +

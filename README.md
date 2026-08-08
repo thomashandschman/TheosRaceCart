@@ -31,17 +31,24 @@ falsche Strecke oder das falsche Auto erwischt wurde.
 
 ## Steuerung
 
-Rechts liegen immer **GAS**, **BREMSE** (hält man sie im Stand weiter, fährt man rückwärts),
-**SPRUNG**, **ANGRIFF** und **MEGA**.
+Gefahren wird mit **einem Hebel** statt mit zwei Knöpfen: Daumen drauf und **hoch
+schieben = vorwärts**, **runter ziehen = rückwärts** (im Stand bzw. bremsend aus der
+Fahrt heraus), **loslassen = das Auto fährt nicht**. Der Hebel ist stufenlos — halb
+hoch ist halb Gas —, oben und unten ist aber schon vor dem Anschlag Vollgas, damit
+„Hebel nach vorn werfen" immer funktioniert. Dazu **SPRUNG**, **ANGRIFF** und **MEGA**.
 
 Wie gelenkt wird, lässt sich im Auswahlbildschirm unter „Wie lenken?" umstellen. Die Wahl
 wird gemerkt.
 
 | Modus | So geht's | Wann sinnvoll |
 | --- | --- | --- |
-| **Tasten** (Standard) | Zwei große Pfeiltasten unten links | Immer. Braucht kein Fingergeschick und keine Erlaubnis. |
+| **Tasten** (Standard) | Zwei große Pfeiltasten unten links, Fahrhebel rechts | Immer. Braucht kein Fingergeschick und keine Erlaubnis. |
 | **Neigen** | Handy kippen wie ein Lenkrad | Fühlt sich am meisten nach Autorennen an, lenkt fein dosierbar. |
-| **Wischen** | Daumen links aufsetzen und seitlich ziehen | Ebenfalls fein dosierbar, ohne Tasten im Bild. |
+| **Wischen** | Daumen links aufsetzen und seitlich ziehen, Fahrhebel rechts | Ebenfalls fein dosierbar, ohne Tasten im Bild. |
+
+Im **Neigen**-Modus lenkt das Handy selbst, also braucht die haltende Hand keinen Knopf:
+Fahrhebel, SPRUNG, ANGRIFF und MEGA rutschen komplett nach **links** unter den linken
+Daumen, das Neigungsfeld (Erlauben / Mitte neu setzen) liegt rechts.
 
 Zur **Neigungssteuerung**: iOS verlangt einmalig eine Erlaubnis — dafür erscheint im Spiel der
 Knopf „Neigung erlauben". Ein Tipp auf das Feld setzt die **Mitte neu**, falls man die Haltung
