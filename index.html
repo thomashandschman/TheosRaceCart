@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+
+    <!--
+      viewport-fit=cover is REQUIRED for env(safe-area-inset-*) to be non-zero,
+      i.e. for the HUD to dodge the notch / Dynamic Island and the home bar.
+      Safari-in-a-tab ignores user-scalable=no, but a home-screen standalone app
+      honours it. Zoom is also killed from JS in input/gestures.ts - belt and braces.
+    -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+
+    <title>MEGA RACERS</title>
+
+    <!--
+      Standalone. The legacy apple- key is the one that actually does the work on
+      the iOS home screen; mobile-web-app-capable is the standard Chrome wants.
+    -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+
+    <!--
+      black-translucent means the canvas draws UNDER the status bar - real
+      edge-to-edge. That is exactly why the safe-area insets below are not optional.
+    -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+    <meta name="apple-mobile-web-app-title" content="MEGA RACERS" />
+    <meta name="application-name" content="MEGA RACERS" />
+    <meta name="theme-color" content="#003952" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="MEGA RACERS - renn, spring und werde MEGA!" />
+    <!-- iOS auto-links anything that looks like a phone number, inside our HUD too. -->
+    <meta name="format-detection" content="telephone=no" />
+
+    <!--
+      iOS does NOT read manifest.icons for the home screen. It uses this link,
+      then /apple-touch-icon.png, then a screenshot of the page (ugly).
+    -->
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+
+    <!--
+      Inline and pre-CSS on purpose: kills rubber-band scroll, text selection,
+      tap highlight, long-press callout and the grey flash on tap. If this lands
+      after the first paint you get one visible bounce, and that reads as "broken".
+    -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        overscroll-behavior: none;
+        background: #04121a;
+        color: #fff;
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      }
+      #app {
+        position: fixed;
+        inset: 0;
+      }
+      #gl {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="app">
+      <canvas id="gl"></canvas>
+
+      <!--
+        HUD layer is pointer-events:none; only the widgets take pointer events.
+        A finger that misses a button falls through and does nothing, instead of
+        hitting an invisible full-screen div.
+      -->
+      <div id="hud" aria-hidden="true">
+        <div id="hud-top">
+          <div id="hud-left-stats">
+            <div id="lap" class="stat"><span class="stat-label">RUNDE</span><span id="lap-val">1/3</span></div>
+            <div id="place" class="stat"><span class="stat-label">PLATZ</span><span id="place-val">1/4</span></div>
+          </div>
+
+          <div id="hud-right-stats">
+            <div id="speed"><span id="speed-num">0</span><span id="speed-unit">km/h</span></div>
+            <button id="btn-debug" type="button" aria-label="Debug">i</button>
+          </div>
+        </div>
+
+        <div id="health-wrap">
+          <div id="health-bar"><div id="health-fill"></div></div>
+        </div>
+
+        <div id="airtime" class="hidden">FLUG!</div>
+
+        <!-- Big centred kid feedback: "LOS!", "MEGA SPRUNG!", "BONK!" -->
+        <div id="toast"></div>
+
+        <!--
+          LEFT: steering wheel. Two nested elements so the hit area (#wheel) can
+          be bigger than the drawn rim (#wheel-img).
+        -->
+        <div id="wheel" role="slider" aria-label="Lenkrad">
+          <div id="wheel-img">
+            <svg viewBox="-50 -50 100 100" width="100%" height="100%" aria-hidden="true">
+              <circle r="44" fill="none" stroke="#003952" stroke-width="12" />
+              <circle r="44" fill="none" stroke="#CB0F13" stroke-width="7" />
+              <rect x="-31" y="-5" width="62" height="10" rx="5" fill="#CB0F13" />
+              <circle r="12" fill="#003952" />
+              <rect x="-3.5" y="-45" width="7" height="15" rx="3.5" fill="#ffffff" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- RIGHT: pedals + actions. Order top->bottom = importance for a 7-year-old. -->
+        <div id="pad">
+          <div id="pad-extra">
+            <button id="btn-mega" class="gbtn mega locked" type="button">MEGA</button>
+            <button id="btn-attack" class="gbtn attack locked" type="button">ANGRIFF</button>
+          </div>
+          <div id="pad-main">
+            <button id="btn-jump" class="gbtn jump" type="button">SPRUNG</button>
+            <button id="btn-brake" class="gbtn brake" type="button">BREMSE</button>
+            <button id="btn-gas" class="gbtn gas" type="button">GAS</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Screens live above the HUD. -->
+      <div id="screens"></div>
+
+      <!-- A 7-year-old will not work this out unaided. -->
+      <div id="rotate-hint">
+        <div class="rot-icon">📱</div>
+        <div class="rot-text">Dreh dein Handy quer!</div>
+      </div>
+
+      <div id="debug" class="hidden"></div>
+
+      <!-- Without a Mac attached, a white screen is otherwise undiagnosable. -->
+      <div id="crash" class="hidden"></div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,73 @@
+name: Deploy MEGA RACERS to Pages
+
+# SETUP THIS WORKFLOW CANNOT DO ITSELF:
+#
+#  1. Settings -> Pages -> Build and deployment -> Source: "GitHub Actions"
+#  2. Settings -> Environments -> github-pages -> Deployment branches:
+#     by default only the DEFAULT branch may deploy. To publish a feature
+#     branch before merging it, add it there (or choose "All branches").
+#     Without it GitHub rejects the job before any step runs, with
+#     "Branch ... is not allowed to deploy to github-pages due to environment
+#     protection rules".
+#
+# The deploy job is therefore gated below: on a feature branch it only runs
+# when dispatched by hand, so an unavoidable environment rejection does not
+# show up as a permanently failing check on every pull request. The build
+# itself still runs everywhere, which is what proves the deploy would work.
+#
+# Code correctness is checked by ci.yml, which does not depend on any of this.
+
+on:
+  push:
+    branches:
+      - main
+      - claude/mega-racers-pwa-8rv3lz
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Never let two deploys race; always finish the newest.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      # Requires package-lock.json to be committed.
+      - run: npm ci
+
+      # base is /TheosRaceCart/ for the production build.
+      - run: npm run build
+
+      # Pages serves the artifact as-is; no Jekyll, so _-prefixed files survive.
+      - run: touch dist/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    # See the note at the top: only the default branch is allowed to deploy
+    # unless the environment says otherwise, so a feature branch deploys only
+    # on an explicit manual run.
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

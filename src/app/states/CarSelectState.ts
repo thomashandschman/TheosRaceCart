@@ -1,0 +1,124 @@
+import { DIFFICULTIES, type DifficultyId } from '../../config/difficulty';
+import { ELEMENTS } from '../../vehicles/VehicleDef';
+import { VEHICLES } from '../../vehicles/registry';
+import {
+  bigButton,
+  createScreen,
+  heading,
+  paragraph,
+  subheading,
+  type ScreenHandle,
+} from '../../ui/screens';
+import type { GameContext } from '../Game';
+import type { GameState } from '../StateMachine';
+import { MenuState } from './MenuState';
+import { RaceState } from './RaceState';
+
+export class CarSelectState implements GameState {
+  readonly name = 'carSelect';
+  private screen: ScreenHandle | null = null;
+
+  constructor(private readonly ctx: GameContext) {}
+
+  enter(): void {
+    this.ctx.hud.setVisible(false);
+    this.screen = createScreen(this.ctx.screens);
+    const el = this.screen.el;
+
+    el.append(heading('Wähle dein Auto'));
+
+    const blurb = paragraph('');
+    const grid = document.createElement('div');
+    grid.className = 'car-grid';
+
+    const tiles: HTMLElement[] = [];
+
+    const select = (index: number) => {
+      const def = VEHICLES[index];
+      if (!def) return;
+      this.ctx.session.vehicleId = def.id;
+      blurb.textContent = def.blurbDe;
+      tiles.forEach((tile, i) => tile.classList.toggle('selected', i === index));
+    };
+
+    VEHICLES.forEach((def, index) => {
+      const element = ELEMENTS[def.element];
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'car-tile';
+      tile.style.setProperty('--tile-color', `#${element.color.toString(16).padStart(6, '0')}`);
+
+      const emoji = document.createElement('span');
+      emoji.className = 'car-emoji';
+      emoji.textContent = element.emoji;
+
+      const name = document.createElement('span');
+      name.className = 'car-name';
+      name.textContent = def.nameDe;
+
+      const driver = document.createElement('span');
+      driver.className = 'car-driver';
+      driver.textContent = def.driverDe;
+
+      tile.append(emoji, name, driver);
+      tile.addEventListener('pointerup', (e) => {
+        e.preventDefault();
+        select(index);
+      });
+
+      tiles.push(tile);
+      grid.appendChild(tile);
+    });
+
+    el.append(grid, blurb, subheading('Wie schwer?'));
+
+    const diffRow = document.createElement('div');
+    diffRow.className = 'diff-row';
+    const diffButtons = new Map<DifficultyId, HTMLElement>();
+
+    const selectDifficulty = (id: DifficultyId) => {
+      this.ctx.session.difficulty = id;
+      for (const [key, button] of diffButtons) button.classList.toggle('selected', key === id);
+    };
+
+    for (const diff of DIFFICULTIES) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'diff-btn';
+      button.textContent = diff.labelDe;
+      button.addEventListener('pointerup', (e) => {
+        e.preventDefault();
+        selectDifficulty(diff.id);
+      });
+      diffButtons.set(diff.id, button);
+      diffRow.appendChild(button);
+    }
+
+    el.append(
+      diffRow,
+      bigButton('RENNEN STARTEN', () => {
+        this.ctx.go((c) => new RaceState(c));
+      }),
+      bigButton(
+        'Zurück',
+        () => {
+          this.ctx.go((c) => new MenuState(c));
+        },
+        true,
+      ),
+    );
+
+    // Restore whatever was picked last time.
+    const currentIndex = Math.max(
+      0,
+      VEHICLES.findIndex((v) => v.id === this.ctx.session.vehicleId),
+    );
+    select(currentIndex);
+    selectDifficulty(this.ctx.session.difficulty);
+  }
+
+  exit(): void {
+    this.screen?.remove();
+    this.screen = null;
+  }
+}

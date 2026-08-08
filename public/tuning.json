@@ -1,0 +1,9 @@
+{
+  "_readme": [
+    "Hier kann der Game Director Werte aendern, ohne dass etwas neu gebaut wird.",
+    "Nur die Werte eintragen, die anders sein sollen - der Rest bleibt Standard.",
+    "Nach dem Committen ist die Aenderung beim naechsten Start in der App.",
+    "Die Struktur ist dieselbe wie in src/config/tuning.ts.",
+    "Beispiel: { \"car\": { \"maxSpeed\": 40 }, \"mega\": { \"duration\": 12 } }"
+  ]
+}
