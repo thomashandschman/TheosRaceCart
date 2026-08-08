@@ -113,7 +113,9 @@ const sample = async () =>
     const speed = Number(document.getElementById('speed-num')?.textContent ?? '0');
     const fps = Number(/^(\d+) fps/.exec(text)?.[1] ?? '0');
     const calls = Number(/calls (\d+)/.exec(text)?.[1] ?? '0');
-    return { text, speed, fps, calls, airborne: text.includes('AIR') };
+    const steer = Number(/steer (-?[\d.]+)/.exec(text)?.[1] ?? '0');
+    const mode = /steer -?[\d.]+ \((\w+)\)/.exec(text)?.[1] ?? '';
+    return { text, speed, fps, calls, steer, mode, airborne: text.includes('AIR') };
   });
 
 // Hold throttle and drive down the straight into the big ramp.
@@ -185,14 +187,67 @@ note(flying.speed > 100, 'mega mode is dramatically faster', `${flying.speed} km
 await page.keyboard.up('Space');
 await page.keyboard.up('ArrowUp');
 
-// --- steering wheel multi-touch --------------------------------------------
-const wheel = await page.locator('#wheel').boundingBox();
-if (wheel) {
-  await page.touchscreen.tap(wheel.x + wheel.width / 2, wheel.y + wheel.height / 2);
-  note(true, 'wheel is reachable', `${Math.round(wheel.width)}x${Math.round(wheel.height)} px`);
-} else {
-  note(false, 'wheel is reachable');
+// --- steering: button mode --------------------------------------------------
+const before = await sample();
+note(before.mode === 'buttons', 'default steering is the button scheme', before.mode);
+
+const leftBox = await page.locator('#btn-left').boundingBox();
+const rightBox = await page.locator('#btn-right').boundingBox();
+note(
+  !!leftBox && leftBox.width >= 80 && leftBox.height >= 80,
+  'steering buttons are big enough for a small thumb',
+  leftBox ? `${Math.round(leftBox.width)}x${Math.round(leftBox.height)} px` : 'missing',
+);
+
+if (leftBox && rightBox) {
+  // Hold left and confirm the steering value actually ramps negative, and that
+  // it does so WHILE the throttle is held — the whole point of the redesign.
+  await page.keyboard.down('ArrowUp');
+  await page.mouse.move(leftBox.x + leftBox.width / 2, leftBox.y + leftBox.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(500);
+  const steeringLeft = await sample();
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  const centred = await sample();
+  await page.keyboard.up('ArrowUp');
+
+  note(steeringLeft.steer < -0.5, 'holding left steers left', `steer ${steeringLeft.steer}`);
+  note(Math.abs(centred.steer) < 0.1, 'releasing returns to centre', `steer ${centred.steer}`);
+  note(steeringLeft.speed > 20, 'steering works while the throttle is held', `${steeringLeft.speed} km/h`);
 }
+
+// --- steering: drag mode -----------------------------------------------------
+await page.evaluate(() => {
+  localStorage.setItem('megaracers.steering.v1', 'drag');
+});
+await page.reload({ waitUntil: 'networkidle' });
+await page.waitForSelector('.screen');
+await page.getByText('LOS GEHT’S!').click();
+await page.waitForSelector('.car-grid');
+await page.getByText('RENNEN STARTEN').click();
+await page.waitForTimeout(4500);
+
+const dragBox = await page.locator('#steer-drag').boundingBox();
+if (dragBox) {
+  const cx = dragBox.x + dragBox.width / 2;
+  const cy = dragBox.y + dragBox.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 120, cy, { steps: 8 });
+  await page.waitForTimeout(200);
+  const dragged = await sample();
+  await page.mouse.up();
+  note(dragged.mode === 'drag', 'drag mode is selectable and persists', dragged.mode);
+  note(dragged.steer > 0.5, 'dragging right steers right', `steer ${dragged.steer}`);
+} else {
+  note(false, 'drag zone is present');
+}
+
+// Put it back, so the run leaves the default in place.
+await page.evaluate(() => {
+  localStorage.setItem('megaracers.steering.v1', 'buttons');
+});
 
 // --- console ----------------------------------------------------------------
 note(consoleErrors.length === 0, 'no console errors', consoleErrors.slice(0, 3).join(' | '));

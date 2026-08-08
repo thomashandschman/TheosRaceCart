@@ -1,4 +1,5 @@
 import { DIFFICULTIES, type DifficultyId } from '../../config/difficulty';
+import { STEERING_HINTS, STEERING_LABELS, type SteeringMode } from '../../input/steering';
 import { ELEMENTS } from '../../vehicles/VehicleDef';
 import { VEHICLES } from '../../vehicles/registry';
 import {
@@ -94,8 +95,35 @@ export class CarSelectState implements GameState {
       diffRow.appendChild(button);
     }
 
+    el.append(diffRow, subheading('Wie lenken?'));
+
+    const steerRow = document.createElement('div');
+    steerRow.className = 'diff-row';
+    const steerHint = paragraph('');
+    const steerButtons = new Map<SteeringMode, HTMLElement>();
+
+    const selectSteering = (mode: SteeringMode) => {
+      this.ctx.setSteeringMode(mode);
+      steerHint.textContent = STEERING_HINTS[mode];
+      for (const [key, button] of steerButtons) button.classList.toggle('selected', key === mode);
+    };
+
+    for (const mode of ['buttons', 'tilt', 'drag'] as SteeringMode[]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'diff-btn';
+      button.textContent = STEERING_LABELS[mode];
+      button.addEventListener('pointerup', (e) => {
+        e.preventDefault();
+        selectSteering(mode);
+      });
+      steerButtons.set(mode, button);
+      steerRow.appendChild(button);
+    }
+
     el.append(
-      diffRow,
+      steerRow,
+      steerHint,
       bigButton('RENNEN STARTEN', () => {
         this.ctx.go((c) => new RaceState(c));
       }),
@@ -115,6 +143,7 @@ export class CarSelectState implements GameState {
     );
     select(currentIndex);
     selectDifficulty(this.ctx.session.difficulty);
+    selectSteering(this.ctx.steeringMode());
   }
 
   exit(): void {

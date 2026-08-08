@@ -7,6 +7,7 @@ import { isDebugEnabled, tickDebug } from '../core/debug';
 import { startLoop, type LoopHandle } from '../core/loop';
 import { attachKeyboard, type KeyboardHandle } from '../input/Keyboard';
 import { TouchControls } from '../input/TouchControls';
+import { loadSteeringMode, saveSteeringMode, type SteeringMode } from '../input/steering';
 import { createInput, resetInput, type InputState } from '../physics/types';
 import { createRenderer, type RendererBundle } from '../render/Renderer';
 import { createPerfGovernor, type PerfGovernor } from '../render/perf';
@@ -43,6 +44,9 @@ export interface GameContext {
   /** True while the phone is held in portrait; the race pauses. */
   portrait: boolean;
   go(factory: (ctx: GameContext) => GameState): void;
+  /** Switches the steering scheme and remembers the choice. */
+  setSteeringMode(mode: SteeringMode): void;
+  steeringMode(): SteeringMode;
 }
 
 export interface GameOptions {
@@ -67,7 +71,18 @@ export function startGame(options: GameOptions): GameContext {
     return found;
   };
 
-  const touch = new TouchControls(input, el('wheel'), el('wheel-img'), {
+  const steeringEls = {
+    root: el('steer'),
+    leftButton: el('btn-left'),
+    rightButton: el('btn-right'),
+    dragZone: el('steer-drag'),
+    dragKnob: el('steer-drag-knob'),
+    tiltPanel: el('steer-tilt'),
+    tiltButton: el('btn-tilt-permission'),
+    tiltStatus: el('steer-tilt-status'),
+  };
+
+  const touch = new TouchControls(input, steeringEls, loadSteeringMode(), {
     gas: el('btn-gas'),
     brake: el('btn-brake'),
     jump: el('btn-jump'),
@@ -95,6 +110,11 @@ export function startGame(options: GameOptions): GameContext {
     go(factory) {
       machine.go(() => factory(ctx));
     },
+    setSteeringMode(mode) {
+      touch.setMode(mode);
+      saveSteeringMode(mode);
+    },
+    steeringMode: () => touch.mode,
   };
 
   const loop = startLoop({

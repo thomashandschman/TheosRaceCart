@@ -9,6 +9,32 @@ Home-Bildschirm starten: Vollbild, ohne Safari-Leisten, und es funktioniert auch
 
 ---
 
+## Steuerung
+
+Rechts liegen immer **GAS**, **BREMSE** (hält man sie im Stand weiter, fährt man rückwärts),
+**SPRUNG**, **ANGRIFF** und **MEGA**.
+
+Wie gelenkt wird, lässt sich im Auswahlbildschirm unter „Wie lenken?" umstellen. Die Wahl
+wird gemerkt.
+
+| Modus | So geht's | Wann sinnvoll |
+| --- | --- | --- |
+| **Tasten** (Standard) | Zwei große Pfeiltasten unten links | Immer. Braucht kein Fingergeschick und keine Erlaubnis. |
+| **Neigen** | Handy kippen wie ein Lenkrad | Fühlt sich am meisten nach Autorennen an, lenkt fein dosierbar. |
+| **Wischen** | Daumen links aufsetzen und seitlich ziehen | Ebenfalls fein dosierbar, ohne Tasten im Bild. |
+
+Zur **Neigungssteuerung**: iOS verlangt einmalig eine Erlaubnis — dafür erscheint im Spiel der
+Knopf „Neigung erlauben". Ein Tipp auf das Feld setzt die **Mitte neu**, falls man die Haltung
+ändert (aufrecht sitzen vs. auf dem Sofa liegen). Lenkt es verkehrt herum, liegt das an der
+Halterichtung; dann einfach auf „Tasten" oder „Wischen" wechseln oder sagen, dann drehe ich
+die Achse um.
+
+Das Fahrgefühl aller drei Varianten ist im Tuning-Panel unter 🕹️ **Steuerung** einstellbar —
+etwa wie schnell der Lenkeinschlag bei Tastendruck aufbaut, oder wie viel Neigung vollem
+Einschlag entspricht.
+
+---
+
 ## Für den Game Director 🎮
 
 Alle wichtigen Werte lassen sich verstellen, **ohne zu programmieren**.
@@ -19,6 +45,7 @@ Die URL mit `?dev=1` aufrufen, also
 `https://thomashandschman.github.io/TheosRaceCart/?dev=1`.
 Oben rechts erscheint ein ⚙️-Knopf. Dahinter liegt für jeden Wert ein Regler:
 
+- 🕹️ **Steuerung** — wie schnell der Lenkeinschlag aufbaut, Neigungswinkel für vollen Einschlag
 - 🚗 **Auto** — Höchstgeschwindigkeit, Beschleunigung, Bremse, Lenkung, Drift, Sprunghöhe
 - ⭐ **Mega-Modus** — Dauer, Tempo, Crashkraft, Flughöhe
 - 🛹 **Rampen** — Absprungstärke, Höhe der beweglichen Rampe

@@ -116,18 +116,26 @@
         <div id="toast"></div>
 
         <!--
-          LEFT: steering wheel. Two nested elements so the hit area (#wheel) can
-          be bigger than the drawn rim (#wheel-img).
+          LEFT: steering. All three schemes live here; the wrapper carries a
+          steer-mode-* class and CSS shows only the active one.
         -->
-        <div id="wheel" role="slider" aria-label="Lenkrad">
-          <div id="wheel-img">
-            <svg viewBox="-50 -50 100 100" width="100%" height="100%" aria-hidden="true">
-              <circle r="44" fill="none" stroke="#003952" stroke-width="12" />
-              <circle r="44" fill="none" stroke="#CB0F13" stroke-width="7" />
-              <rect x="-31" y="-5" width="62" height="10" rx="5" fill="#CB0F13" />
-              <circle r="12" fill="#003952" />
-              <rect x="-3.5" y="-45" width="7" height="15" rx="3.5" fill="#ffffff" />
-            </svg>
+        <div id="steer" class="steer-mode-buttons">
+          <div id="steer-buttons">
+            <button id="btn-left" class="gbtn steer" type="button" aria-label="Links">◀</button>
+            <button id="btn-right" class="gbtn steer" type="button" aria-label="Rechts">▶</button>
+          </div>
+
+          <div id="steer-drag" aria-label="Zum Lenken ziehen">
+            <div id="steer-drag-track"><div id="steer-drag-knob"></div></div>
+            <span class="steer-hint">Daumen hier ziehen</span>
+          </div>
+
+          <div id="steer-tilt" aria-label="Neigungssteuerung">
+            <span class="steer-hint" id="steer-tilt-status">Handy kippen zum Lenken</span>
+            <button id="btn-tilt-permission" class="big-btn secondary" type="button">
+              Neigung erlauben
+            </button>
+            <span class="steer-hint small">Tippen setzt die Mitte neu</span>
           </div>
         </div>
 

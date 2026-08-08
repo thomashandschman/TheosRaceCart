@@ -133,11 +133,13 @@ export class RaceState implements GameState {
     addDebugLine(() => {
       const p = this.states[0];
       if (!p) return '';
+      const ctx = this.ctx;
       return (
         `spd ${(Math.hypot(p.vel.x, p.vel.z) * 3.6).toFixed(0)} ` +
         `s ${p.s.toFixed(3)} u ${p.u.toFixed(1)} ` +
         `${p.onGround ? 'ground' : 'AIR'}${p.drifting ? ' drift' : ''}` +
         `${p.mega ? ' MEGA' : ''}\n` +
+        `steer ${ctx.input.steer.toFixed(2)} (${ctx.steeringMode()})\n` +
         `y ${p.pos.y.toFixed(2)} gy ${p.groundY.toFixed(2)} vy ${p.vel.y.toFixed(2)}\n` +
         `lap ${p.lap + 1} cp ${p.nextCheckpoint} hp ${p.health.toFixed(0)}`
       );

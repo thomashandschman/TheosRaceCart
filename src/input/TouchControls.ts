@@ -1,31 +1,21 @@
 /**
- * Touch controls: a virtual steering wheel that can be dragged WHILE the gas
- * button is held.
+ * Touch controls: the action buttons on the right, plus a pluggable steering
+ * scheme on the left (see `steering/`).
  *
- * That requirement is exactly why this uses Pointer Events with explicit
- * pointerId tracking rather than TouchEvent. Three failure modes are designed
- * against:
+ * The two failure modes this is built to survive:
  *
- * 1. The wheel drag being stolen once the finger travels over the gas button.
- *    -> setPointerCapture on the wheel at pointerdown.
+ * 1. A stuck button. If a finger slides off the gas, `pointerup` fires
+ *    elsewhere and the button latches on forever — the car drives into a wall
+ *    for good, which is the single most enraging failure mode for a
+ *    seven-year-old. Hence pointer capture plus release on `pointerup` AND
+ *    `pointercancel` AND `lostpointercapture`. `pointercancel` is not
+ *    theoretical on iOS: the system fires it for gesture takeover, a call or Siri.
  *
- * 2. A stuck button. If a finger slides off the gas, pointerup fires elsewhere
- *    and the button latches on forever — the car drives into a wall for good,
- *    which is the single most enraging failure mode for a seven-year-old.
- *    -> capture buttons too, and release on pointerup AND pointercancel AND
- *       lostpointercapture. pointercancel is not theoretical on iOS: the system
- *       fires it on gesture takeover, an incoming call, or Siri.
- *
- * 3. Accidental latching across a backgrounding. -> zero everything on blur.
+ * 2. Steering being stolen by a button press. Every control captures its own
+ *    pointer, so throttle and steering genuinely work at the same time.
  */
-import { clamp, deadzone } from '../core/math';
 import type { InputState } from '../physics/types';
-
-/** 135 degrees of lock either way — reachable with one thumb. */
-const MAX_WHEEL = 2.356;
-const DEADZONE = 0.06;
-/** Release -> auto-centre. e-fold per 1/12 s. */
-const CENTER_RATE = 12;
+import { createSteering, type SteeringElements, type SteeringHandle, type SteeringMode } from './steering';
 
 export interface TouchButtons {
   gas: HTMLElement;
@@ -36,25 +26,19 @@ export interface TouchButtons {
 }
 
 export class TouchControls {
-  private wheelAngle = 0;
-  private wheelPointer: number | null = null;
-  private lastPointerAngle = 0;
-  private cx = 0;
-  private cy = 0;
-
+  private steering: SteeringHandle;
   private jumpEdge = false;
   private attackEdge = false;
   private megaEdge = false;
-
   private readonly releasers: (() => void)[] = [];
 
   constructor(
     private readonly state: InputState,
-    private readonly wheelEl: HTMLElement,
-    private readonly wheelImg: HTMLElement,
+    private readonly steeringEls: SteeringElements,
+    mode: SteeringMode,
     buttons: TouchButtons,
   ) {
-    this.bindWheel();
+    this.steering = createSteering(mode, state, steeringEls);
 
     this.bindButton(buttons.gas, (down) => {
       this.state.throttle = down ? 1 : 0;
@@ -79,58 +63,31 @@ export class TouchControls {
     document.addEventListener('visibilitychange', this.onVisibility);
   }
 
+  /** Swaps the steering scheme without disturbing anything else. */
+  setMode(mode: SteeringMode): void {
+    if (mode === this.steering.mode) return;
+    this.steering.dispose();
+    this.state.steer = 0;
+    this.steering = createSteering(mode, this.state, this.steeringEls);
+  }
+
+  get mode(): SteeringMode {
+    return this.steering.mode;
+  }
+
+  /** True when the scheme cannot steer yet — tilt awaiting permission. */
+  steeringBlocked(): boolean {
+    return this.steering.controller.blocked?.() ?? false;
+  }
+
   private readonly onVisibility = (): void => {
     if (document.hidden) this.releaseAll();
   };
 
   private readonly releaseAll = (): void => {
     for (const release of this.releasers) release();
-    this.wheelPointer = null;
+    this.steering.controller.release();
   };
-
-  private bindWheel(): void {
-    const el = this.wheelEl;
-
-    el.addEventListener('pointerdown', (e) => {
-      if (this.wheelPointer !== null) return; // first finger owns the wheel
-      this.wheelPointer = e.pointerId;
-      // THE key line: the drag survives the finger travelling anywhere.
-      try {
-        el.setPointerCapture(e.pointerId);
-      } catch {
-        /* pointer already gone */
-      }
-      const r = el.getBoundingClientRect();
-      this.cx = r.left + r.width / 2;
-      this.cy = r.top + r.height / 2;
-      this.lastPointerAngle = Math.atan2(e.clientY - this.cy, e.clientX - this.cx);
-      e.preventDefault();
-    });
-
-    el.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== this.wheelPointer) return;
-      const a = Math.atan2(e.clientY - this.cy, e.clientX - this.cx);
-      let d = a - this.lastPointerAngle;
-      // Shortest-arc unwrap. Without it the wheel flips to full lock at +/-180.
-      if (d > Math.PI) d -= Math.PI * 2;
-      if (d < -Math.PI) d += Math.PI * 2;
-      this.lastPointerAngle = a;
-      this.wheelAngle = clamp(this.wheelAngle + d, -MAX_WHEEL, MAX_WHEEL);
-      e.preventDefault();
-    });
-
-    const release = (e: PointerEvent) => {
-      if (e.pointerId !== this.wheelPointer) return;
-      this.wheelPointer = null;
-    };
-    el.addEventListener('pointerup', release);
-    el.addEventListener('pointercancel', release);
-    el.addEventListener('lostpointercapture', release);
-
-    this.releasers.push(() => {
-      this.wheelPointer = null;
-    });
-  }
 
   private bindButton(el: HTMLElement, onChange: (down: boolean) => void): void {
     const ids = new Set<number>();
@@ -158,8 +115,8 @@ export class TouchControls {
       sync();
     };
     el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up); // iOS gesture takeover
-    el.addEventListener('lostpointercapture', up); // finger slid away
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
 
     this.releasers.push(() => {
       ids.clear();
@@ -169,14 +126,7 @@ export class TouchControls {
 
   /** Call once per rendered frame with a variable dt. */
   update(dt: number): void {
-    if (this.wheelPointer === null) {
-      this.wheelAngle *= Math.exp(-CENTER_RATE * dt);
-      if (Math.abs(this.wheelAngle) < 0.01) this.wheelAngle = 0;
-    }
-    // The wheel angle is authoritative and `steer` is only its view, so the
-    // visible rim and the physics input can never disagree.
-    this.state.steer = deadzone(this.wheelAngle / MAX_WHEEL, DEADZONE);
-    this.wheelImg.style.transform = `rotate(${this.wheelAngle}rad)`;
+    this.steering.controller.update(dt);
   }
 
   /**
@@ -203,5 +153,6 @@ export class TouchControls {
     window.removeEventListener('blur', this.releaseAll);
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.releaseAll();
+    this.steering.dispose();
   }
 }
