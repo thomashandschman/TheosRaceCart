@@ -26,6 +26,32 @@ export const DEFAULT_TUNING = {
     gravity: 26, // 2.6x real: snappy arcade arcs that still look big
   },
 
+  /**
+   * Steering feel, per scheme. All three write the same `steer` value, so the
+   * car itself never knows which one is in use.
+   */
+  input: {
+    /** Buttons: how fast full lock builds, per second. */
+    buttonRamp: 4.2,
+    /** Buttons: how fast it returns to centre. Faster than it builds, so
+     *  corrections feel crisp. */
+    buttonReturn: 9,
+    /** Buttons: immediate response on the first frame of a press, so the car
+     *  never feels like it ignored you. */
+    buttonKick: 0.3,
+
+    /** Drag: thumb travel in CSS pixels for full lock. */
+    dragFullLockPx: 95,
+    dragDeadzone: 0.05,
+    dragReturn: 14,
+
+    /** Tilt: degrees of roll for full lock. */
+    tiltFullLockDeg: 26,
+    tiltDeadzone: 0.08,
+    /** Accelerometers are noisy; this is what stops it feeling twitchy. */
+    tiltSmoothing: 12,
+  },
+
   car: {
     maxSpeed: 34, // -> 122 km/h on the HUD. Fast, still readable.
     maxReverse: 10,

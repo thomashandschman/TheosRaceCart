@@ -18,7 +18,24 @@ export interface KeyboardHandle {
 export function attachKeyboard(state: InputState): KeyboardHandle {
   const down = new Set<string>();
   let steer = 0;
+  // Which axes the keyboard is currently driving; see update().
+  let ownsSteer = false;
+  let ownsThrottle = false;
+  let ownsBrake = false;
+  let ownsJump = false;
+  let ownsAttack = false;
+  let ownsMega = false;
   let jumpEdge = false;
+
+  /** Drives `set` while the key is held, and releases the axis once it is not. */
+  const claim = (wanted: boolean, owned: boolean, set: (value: boolean) => void): boolean => {
+    if (wanted) {
+      set(true);
+      return true;
+    }
+    if (owned) set(false);
+    return false;
+  };
   let attackEdge = false;
   let megaEdge = false;
   let lastActivity = -Infinity;
@@ -65,26 +82,57 @@ export function attachKeyboard(state: InputState): KeyboardHandle {
 
   return {
     update(dt) {
-      const want =
+      const wantSteer =
         (down.has('ArrowLeft') || down.has('KeyA') ? -1 : 0) +
         (down.has('ArrowRight') || down.has('KeyD') ? 1 : 0);
+      const wantThrottle = down.has('ArrowUp') || down.has('KeyW');
+      const wantBrake =
+        down.has('ArrowDown') ||
+        down.has('KeyS') ||
+        down.has('ShiftLeft') ||
+        down.has('ShiftRight');
 
-      // Ramp toward the target so the keyboard feels like the wheel: no instant
-      // full lock.
-      const rate = want === 0 ? 12 : 6;
-      steer += (want - steer) * (1 - Math.exp(-rate * dt));
+      // Ramp rather than snapping to full lock, so the keyboard feels close
+      // enough to the touch schemes that tuning found at a desk transfers.
+      const rate = wantSteer === 0 ? 12 : 6;
+      steer += (wantSteer - steer) * (1 - Math.exp(-rate * dt));
+      if (Math.abs(steer) < 0.02) steer = 0;
 
-      if (!this.active()) return;
+      // The keyboard claims ONLY the axes it is actually driving, and releases
+      // each one as soon as it settles. Writing every axis unconditionally
+      // meant that holding the throttle key zeroed the touch steering — the two
+      // input methods have to be able to coexist, which also matters for an
+      // iPad with a keyboard attached.
+      if (wantSteer !== 0 || steer !== 0) {
+        ownsSteer = true;
+        state.steer = steer;
+      } else if (ownsSteer) {
+        state.steer = 0;
+        ownsSteer = false;
+      }
 
-      state.steer = Math.abs(steer) < 0.02 ? 0 : steer;
-      state.throttle = down.has('ArrowUp') || down.has('KeyW') ? 1 : 0;
-      state.brake =
-        down.has('ArrowDown') || down.has('KeyS') || down.has('ShiftLeft') || down.has('ShiftRight')
-          ? 1
-          : 0;
-      state.jumpHeld = down.has('Space');
-      state.attack = down.has('KeyX');
-      state.mega = down.has('KeyM');
+      if (wantThrottle) {
+        ownsThrottle = true;
+        state.throttle = 1;
+      } else if (ownsThrottle) {
+        state.throttle = 0;
+        ownsThrottle = false;
+      }
+
+      if (wantBrake) {
+        ownsBrake = true;
+        state.brake = 1;
+      } else if (ownsBrake) {
+        state.brake = 0;
+        ownsBrake = false;
+      }
+
+      // Same ownership rule for the held booleans: the touch buttons set these
+      // from their own events rather than every frame, so writing `false`
+      // unconditionally here would cancel a finger that is holding one down.
+      ownsJump = claim(down.has('Space'), ownsJump, (v) => (state.jumpHeld = v));
+      ownsAttack = claim(down.has('KeyX'), ownsAttack, (v) => (state.attack = v));
+      ownsMega = claim(down.has('KeyM'), ownsMega, (v) => (state.mega = v));
     },
 
     beginFixedStep() {

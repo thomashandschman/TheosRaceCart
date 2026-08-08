@@ -1,0 +1,154 @@
+/**
+ * Tilt steering — hold the phone in landscape and roll it like a wheel.
+ *
+ * Three things make this work rather than merely exist:
+ *
+ *  1. iOS 13+ requires DeviceOrientationEvent.requestPermission(), and it only
+ *     works from inside a user gesture. Hence the explicit button.
+ *  2. Nobody holds a phone perfectly level, so the neutral angle is CALIBRATED
+ *     from however it is being held rather than assumed to be zero.
+ *  3. Which axis and sign correspond to "roll" depends on which way the phone
+ *     was turned into landscape, so the axis is picked from the screen
+ *     orientation — and there is a manual invert on top, because the grip a
+ *     seven-year-old uses is not something to guess at.
+ */
+import { T } from '../../config/tuning';
+import { clamp, damp, deadzone } from '../../core/math';
+import type { InputState } from '../../physics/types';
+import type { SteeringController } from './SteeringController';
+
+type PermissionState = 'unsupported' | 'needed' | 'granted' | 'denied';
+
+interface OrientationEventCtor {
+  requestPermission?: () => Promise<'granted' | 'denied'>;
+}
+
+export class TiltSteering implements SteeringController {
+  readonly mode = 'tilt' as const;
+
+  private raw = 0;
+  private zero = 0;
+  private value = 0;
+  private permission: PermissionState = 'unsupported';
+  private listening = false;
+  private hasReading = false;
+  private invert: boolean;
+
+  constructor(
+    private readonly state: InputState,
+    private readonly onPermissionChange: (state: PermissionState) => void,
+    invert: boolean,
+  ) {
+    this.invert = invert;
+
+    const ctor = window.DeviceOrientationEvent as unknown as OrientationEventCtor | undefined;
+    if (!ctor) {
+      this.permission = 'unsupported';
+    } else if (typeof ctor.requestPermission === 'function') {
+      this.permission = 'needed'; // iOS 13+
+    } else {
+      this.permission = 'granted'; // Android and older iOS
+      this.listen();
+    }
+    onPermissionChange(this.permission);
+  }
+
+  /** Must be called from inside a user gesture on iOS. */
+  async requestPermission(): Promise<void> {
+    const ctor = window.DeviceOrientationEvent as unknown as OrientationEventCtor | undefined;
+    if (!ctor?.requestPermission) return;
+    try {
+      const result = await ctor.requestPermission();
+      this.permission = result === 'granted' ? 'granted' : 'denied';
+      if (this.permission === 'granted') this.listen();
+    } catch {
+      this.permission = 'denied';
+    }
+    this.onPermissionChange(this.permission);
+  }
+
+  private listen(): void {
+    if (this.listening) return;
+    this.listening = true;
+    window.addEventListener('deviceorientation', this.onOrientation);
+  }
+
+  private readonly onOrientation = (e: DeviceOrientationEvent): void => {
+    const beta = e.beta ?? 0; // rotation about the device's short axis
+    const gamma = e.gamma ?? 0; // rotation about the device's long axis
+
+    // In landscape the long axis is horizontal, so rolling the phone like a
+    // wheel shows up in beta — with the sign depending on which way it was
+    // turned. In portrait the game is paused anyway, but fall back to gamma so
+    // the calibration screen still reacts.
+    const angle = screenAngle();
+    let axis: number;
+    if (angle === 90) axis = beta;
+    else if (angle === 270) axis = -beta;
+    else axis = gamma;
+
+    this.raw = axis;
+    if (!this.hasReading) {
+      // First reading becomes neutral: whatever way it is being held is centre.
+      this.zero = axis;
+      this.hasReading = true;
+    }
+  };
+
+  /** Takes the current pose as straight ahead. */
+  calibrate(): void {
+    this.zero = this.raw;
+  }
+
+  setInvert(invert: boolean): void {
+    this.invert = invert;
+  }
+
+  permissionState(): PermissionState {
+    return this.permission;
+  }
+
+  blocked(): boolean {
+    return this.permission !== 'granted' || !this.hasReading;
+  }
+
+  update(dt: number): void {
+    if (this.blocked()) {
+      this.state.steer = 0;
+      return;
+    }
+
+    const C = T.input;
+    let degrees = this.raw - this.zero;
+    // Wrap, so a calibration near +/-180 does not flip the sign.
+    if (degrees > 180) degrees -= 360;
+    if (degrees < -180) degrees += 360;
+
+    const raw = clamp(degrees / Math.max(1, C.tiltFullLockDeg), -1, 1);
+    const target = deadzone(raw, C.tiltDeadzone) * (this.invert ? -1 : 1);
+
+    // Accelerometer output is noisy; smoothing is what separates "analog and
+    // precise" from "twitchy".
+    this.value = damp(this.value, target, C.tiltSmoothing, dt);
+    this.state.steer = this.value;
+  }
+
+  release(): void {
+    this.value = 0;
+    this.state.steer = 0;
+  }
+
+  dispose(): void {
+    if (this.listening) window.removeEventListener('deviceorientation', this.onOrientation);
+    this.listening = false;
+  }
+}
+
+function screenAngle(): number {
+  const angle = screen.orientation?.angle;
+  if (typeof angle === 'number') return ((angle % 360) + 360) % 360;
+  // Safari fallback.
+  const legacy = (window as unknown as { orientation?: number }).orientation;
+  if (typeof legacy === 'number') return ((legacy % 360) + 360) % 360;
+  return 0;
+}

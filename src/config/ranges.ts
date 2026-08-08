@@ -55,10 +55,19 @@ export const RANGES: Record<string, RangeDef> = {
   'ai.mistakeChance': { min: 0, max: 0.5, step: 0.01 },
 
   'perf.dprCap': { min: 1, max: 3, step: 0.25 },
+
+  'input.buttonRamp': { min: 1, max: 14, step: 0.1 },
+  'input.buttonReturn': { min: 1, max: 25, step: 0.5 },
+  'input.buttonKick': { min: 0, max: 1, step: 0.02 },
+  'input.dragFullLockPx': { min: 25, max: 260, step: 5 },
+  'input.dragReturn': { min: 1, max: 30, step: 0.5 },
+  'input.tiltFullLockDeg': { min: 8, max: 60, step: 1 },
+  'input.tiltSmoothing': { min: 2, max: 30, step: 0.5 },
 };
 
 /** Sections the panel shows first — the ones a game director actually wants. */
 export const SECTION_ORDER = [
+  'input',
   'car',
   'mega',
   'ramp',
@@ -76,6 +85,7 @@ export const SECTION_ORDER = [
 
 /** German labels, so the panel is usable by the person it is built for. */
 export const SECTION_LABELS: Record<string, string> = {
+  input: '🕹️ Steuerung',
   car: '🚗 Auto',
   mega: '⭐ Mega-Modus',
   ramp: '🛹 Rampen',
