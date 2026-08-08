@@ -10,6 +10,7 @@ import { TRACKS } from '../../track/registry';
 import {
   bigButton,
   createScreen,
+  cssRgba,
   heading,
   paragraph,
   type ScreenHandle,
@@ -33,6 +34,7 @@ export class TrackSelectState implements GameState {
     el.append(heading('Wähle die Strecke'));
 
     const blurb = paragraph('');
+    blurb.classList.add('blurb');
     const grid = document.createElement('div');
     grid.className = 'track-grid';
 
@@ -51,6 +53,11 @@ export class TrackSelectState implements GameState {
       const tile = document.createElement('button');
       tile.type = 'button';
       tile.className = 'track-tile';
+      // Each tile is a postcard of its world: the track's own sky and ground
+      // colours become the tile gradient, and --i staggers the entrance.
+      tile.style.setProperty('--tile-sky', cssRgba(def.ambient?.sky ?? 0x1e78ff, 0.45));
+      tile.style.setProperty('--tile-ground', cssRgba(def.ambient?.ground ?? 0x0b2b3d, 0.55));
+      tile.style.setProperty('--i', String(index));
 
       const emoji = document.createElement('span');
       emoji.className = 'track-emoji';

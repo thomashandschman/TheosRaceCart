@@ -55,3 +55,19 @@ export function row(...children: HTMLElement[]): HTMLElement {
   div.append(...children);
   return div;
 }
+
+/** 0xRRGGBB → `#rrggbb`, for feeding def colours into CSS custom properties. */
+export function cssHex(color: number): string {
+  return `#${color.toString(16).padStart(6, '0')}`;
+}
+
+/**
+ * 0xRRGGBB + alpha → `rgba(...)`. Computed here rather than with CSS
+ * `color-mix()`, which older installed iOS Safaris don't have.
+ */
+export function cssRgba(color: number, alpha: number): string {
+  const r = (color >> 16) & 255;
+  const g = (color >> 8) & 255;
+  const b = color & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
