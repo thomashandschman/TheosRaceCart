@@ -61,7 +61,12 @@ export function vehicleStep(
 
   /* ------------------------------------------------------ longitudinal --- */
 
-  if (v.onGround && !v.ko) {
+  // Mega flight is POWERED flight: throttle, brakes and steering all keep
+  // working. Gating these on `onGround` alone made a mega car coast to a halt
+  // in mid-air — the exact opposite of "jetzt bin ich MEGA".
+  const powered = (v.onGround || v.flying) && !v.ko;
+
+  if (powered) {
     if (inp.throttle > 0) {
       // Taper toward top speed instead of clamping: no discontinuity at the top.
       const headroom = Math.max(0, 1 - vf / (C.maxSpeed * h.maxSpeedMul * megaSpeed));
@@ -109,7 +114,7 @@ export function vehicleStep(
 
   if (v.ko) {
     yawRate = 0;
-  } else if (v.onGround) {
+  } else if (powered) {
     // Authority falls off with speed. THE kid-friendliness knob: spinning out
     // on a straight becomes impossible while the hairpin stays sharp.
     const authority = 1 - speedRatio + C.steerHiScale * speedRatio;
@@ -144,6 +149,9 @@ export function vehicleStep(
     const surface = track.gripMulAt(v.s);
     const grip = v.drifting ? C.gripDrift * h.driftGripMul : C.gripLat * h.gripMul * surface;
     vr *= Math.exp(-grip * dt);
+  } else if (v.flying) {
+    // Flying should feel like steering a jet, not skidding through the sky.
+    vr *= Math.exp(-C.gripLat * 0.6 * dt);
   } else {
     vr *= Math.exp(-C.gripAir * dt);
   }

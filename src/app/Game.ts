@@ -38,6 +38,8 @@ export interface GameContext {
   loop: LoopHandle;
   session: SessionConfig;
   devFlag: boolean;
+  /** `?cheat=1` — start every race with a mega star and full ammo. */
+  cheat: boolean;
   /** True while the phone is held in portrait; the race pauses. */
   portrait: boolean;
   go(factory: (ctx: GameContext) => GameState): void;
@@ -48,6 +50,7 @@ export interface GameOptions {
   hud: HTMLElement;
   screens: HTMLElement;
   devFlag: boolean;
+  cheat: boolean;
 }
 
 export function startGame(options: GameOptions): GameContext {
@@ -87,6 +90,7 @@ export function startGame(options: GameOptions): GameContext {
     loop: undefined as unknown as LoopHandle, // assigned just below
     session: { vehicleId: 'lightning', difficulty: 'mittel', trackId: 'jungle01' },
     devFlag: options.devFlag,
+    cheat: options.cheat,
     portrait: false,
     go(factory) {
       machine.go(() => factory(ctx));

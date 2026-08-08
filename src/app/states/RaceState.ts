@@ -160,6 +160,12 @@ export class RaceState implements GameState {
       // the first frame's wall check fires against a stale projection.
       this.track.project(vehicle.state);
       vehicle.state.invuln = T.health.invulnAfterStart;
+      // ?cheat=1 — hand the player a mega star and full ammo straight away, so
+      // mega mode and the attacks can be tried without first hunting for items.
+      if (slot === 0 && this.ctx.cheat) {
+        vehicle.state.megaCharge = 1;
+        vehicle.state.ammo = T.attack.maxAmmo;
+      }
 
       const shadow = this.shadows.create();
       vehicle.shadow = shadow;

@@ -30,8 +30,11 @@ export const DEFAULT_AMBIENT: Ambient = {
   fogNear: 90,
   fogFar: 300,
   sunDir: [0.45, 0.82, 0.35],
-  sunIntensity: 1.5,
-  hemiIntensity: 1.6,
+  // Hemisphere carries most of the light so faces pointing away from the sun
+  // stay colourful instead of going muddy — the whole art direction depends on
+  // the four elements being distinguishable at a glance while moving.
+  sunIntensity: 1.1,
+  hemiIntensity: 2.4,
 };
 
 export interface SceneBundle {

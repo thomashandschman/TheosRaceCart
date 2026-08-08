@@ -26,6 +26,12 @@ export interface ElementDef {
   attackNameDe: string;
 }
 
+/**
+ * Accents are deliberately mid-tone rather than near-black. Lambert shading
+ * already darkens every face that is not pointing at the sun, so a dark accent
+ * colour turns muddy on a moving car — and §16 of the brief asks for colourful,
+ * friendly and above all LEGIBLE.
+ */
 export const ELEMENTS: Record<ElementId, ElementDef> = {
   lightning: {
     id: 'lightning',
@@ -33,7 +39,7 @@ export const ELEMENTS: Record<ElementId, ElementDef> = {
     driverDe: 'Blitzfahrer',
     emoji: '⚡',
     color: 0xffd400,
-    accent: 0x2b2b48,
+    accent: 0x4a4a8c,
     fx: 0xfff28a,
     megaColor: 0xfff6a0,
     attackNameDe: 'Blitz',
@@ -43,8 +49,8 @@ export const ELEMENTS: Record<ElementId, ElementDef> = {
     nameDe: 'Feuerauto',
     driverDe: 'Feuerfahrer',
     emoji: '🔥',
-    color: 0xe8401a,
-    accent: 0x3a1206,
+    color: 0xf2521f,
+    accent: 0xffc247,
     fx: 0xff8c1a,
     megaColor: 0xffb524,
     attackNameDe: 'Feuerball',
@@ -54,8 +60,8 @@ export const ELEMENTS: Record<ElementId, ElementDef> = {
     nameDe: 'Schleimauto',
     driverDe: 'Schleimfahrer',
     emoji: '🟢',
-    color: 0x46d62a,
-    accent: 0x14421a,
+    color: 0x4ee02e,
+    accent: 0x1f7a3a,
     fx: 0x9dff5e,
     megaColor: 0x8bff45,
     attackNameDe: 'Schleimbombe',
@@ -65,8 +71,8 @@ export const ELEMENTS: Record<ElementId, ElementDef> = {
     nameDe: 'Wasserauto',
     driverDe: 'Wasserfahrer',
     emoji: '🌊',
-    color: 0x16a8e8,
-    accent: 0x0a2f4a,
+    color: 0x1eb6f5,
+    accent: 0x2a5f8c,
     fx: 0x7fe4ff,
     megaColor: 0x6fdcff,
     attackNameDe: 'Wasserball',

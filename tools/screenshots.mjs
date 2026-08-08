@@ -61,7 +61,9 @@ const shot = async (name) => {
   console.log(`  ${name}.png`);
 };
 
-await page.goto(`http://localhost:${PORT}${BASE}`, { waitUntil: 'networkidle' });
+// ?cheat=1 hands the player a mega star and full ammo at the start, so mega
+// mode can be captured without first driving a lap to find items.
+await page.goto(`http://localhost:${PORT}${BASE}?cheat=1`, { waitUntil: 'networkidle' });
 await page.waitForSelector('.screen');
 await shot('01-menu');
 
@@ -80,6 +82,15 @@ await page.waitForTimeout(2600);
 await shot('04-driving');
 await page.waitForTimeout(1400);
 await shot('05-jump');
+
+// Mega mode: transformation, aura, FOV punch, and flight.
+await page.keyboard.press('KeyM');
+await page.waitForTimeout(700);
+await shot('06-mega');
+await page.keyboard.down('Space'); // hold to climb
+await page.waitForTimeout(1600);
+await shot('07-mega-flight');
+await page.keyboard.up('Space');
 await page.keyboard.up('ArrowUp');
 
 await browser.close();

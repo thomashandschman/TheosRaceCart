@@ -78,7 +78,9 @@ page.on('console', (msg) => {
 });
 page.on('pageerror', (err) => consoleErrors.push(String(err)));
 
-await page.goto(`http://localhost:${PORT}${BASE}?debug=1`, { waitUntil: 'networkidle' });
+// ?cheat=1 grants a mega star and full ammo at the start, so the attack and
+// mega paths can be exercised without first driving a lap to find items.
+await page.goto(`http://localhost:${PORT}${BASE}?debug=1&cheat=1`, { waitUntil: 'networkidle' });
 
 // --- boot -------------------------------------------------------------------
 await page.waitForSelector('.screen', { timeout: 10000 });
@@ -151,6 +153,37 @@ note(/^\d\/\d$/.test(lapText ?? ''), 'lap counter renders', lapText ?? '');
 
 const placeText = await page.locator('#place-val').textContent();
 note(placeText === '1/4' || /\/4$/.test(placeText ?? ''), 'four cars in the field', placeText ?? '');
+
+// --- attacks ----------------------------------------------------------------
+const ammoBefore = await page.locator('#btn-attack').textContent();
+await page.keyboard.press('KeyX');
+await page.waitForTimeout(400);
+const ammoAfter = await page.locator('#btn-attack').textContent();
+note(
+  /ANGRIFF \d/.test(ammoBefore ?? '') && ammoAfter !== ammoBefore,
+  'firing an attack consumes ammo',
+  `${ammoBefore} -> ${ammoAfter}`,
+);
+
+// --- mega mode --------------------------------------------------------------
+const megaReadyBefore = await page.locator('#btn-mega').getAttribute('class');
+await page.keyboard.press('KeyM');
+await page.waitForTimeout(500);
+const megaDebug = await sample();
+note(megaDebug.text.includes('MEGA'), 'mega mode activates', megaDebug.text.split('\n')[3] ?? '');
+note(
+  (megaReadyBefore ?? '').includes('ready'),
+  'mega button signals readiness before use',
+  megaReadyBefore ?? '',
+);
+
+await page.keyboard.down('ArrowUp');
+await page.keyboard.down('Space'); // climb
+await page.waitForTimeout(1200);
+const flying = await sample();
+note(flying.speed > 100, 'mega mode is dramatically faster', `${flying.speed} km/h`);
+await page.keyboard.up('Space');
+await page.keyboard.up('ArrowUp');
 
 // --- steering wheel multi-touch --------------------------------------------
 const wheel = await page.locator('#wheel').boundingBox();

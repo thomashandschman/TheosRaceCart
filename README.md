@@ -32,6 +32,16 @@ Jede Reglerbewegung wirkt **sofort im nächsten Bild**. Einstellungen überleben
 - **📋 Kopieren** legt die Werte in die Zwischenablage.
 - **↺ Zurücksetzen** stellt alles auf Standard zurück.
 
+### Weitere URL-Schalter
+
+| Schalter | Wirkung |
+| --- | --- |
+| `?dev=1` | Tuning-Panel (⚙️ oben rechts). Auch per Vier-Finger-Tipp erreichbar. |
+| `?cheat=1` | Start mit Megastern **und** voller Munition — zum Ausprobieren, ohne erst Items zu suchen. |
+| `?debug=1` | Overlay mit FPS, Draw-Calls, Tempo und Fahrzeugzustand. |
+
+Mehrere lassen sich kombinieren: `…/?dev=1&cheat=1`.
+
 ### Damit alle die neuen Werte bekommen
 
 Die kopierten Werte in `public/tuning.json` einfügen und committen. Diese Datei wird

@@ -46,6 +46,8 @@ async function boot(): Promise<void> {
     hud: requireEl('hud'),
     screens: requireEl('screens'),
     devFlag: params.has('dev'),
+    // Test aid, and a fine toy for the game director: skip the hunt for items.
+    cheat: params.has('cheat') || params.has('mega'),
   });
 }
 
