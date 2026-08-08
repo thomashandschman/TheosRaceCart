@@ -1,12 +1,19 @@
 name: Deploy MEGA RACERS to Pages
 
-# ONE-TIME SETUP REQUIRED, and this workflow cannot do it itself:
-#   Repo -> Settings -> Pages -> Build and deployment -> Source: "GitHub Actions"
-# Until that is set, the deploy job is rejected by GitHub before any step runs.
+# SETUP THIS WORKFLOW CANNOT DO ITSELF:
 #
-# If the github-pages environment also restricts deployments to protected
-# branches, this feature branch has to be allowed there (Settings ->
-# Environments -> github-pages) or the pull request has to be merged first.
+#  1. Settings -> Pages -> Build and deployment -> Source: "GitHub Actions"
+#  2. Settings -> Environments -> github-pages -> Deployment branches:
+#     by default only the DEFAULT branch may deploy. To publish a feature
+#     branch before merging it, add it there (or choose "All branches").
+#     Without it GitHub rejects the job before any step runs, with
+#     "Branch ... is not allowed to deploy to github-pages due to environment
+#     protection rules".
+#
+# The deploy job is therefore gated below: on a feature branch it only runs
+# when dispatched by hand, so an unavoidable environment rejection does not
+# show up as a permanently failing check on every pull request. The build
+# itself still runs everywhere, which is what proves the deploy would work.
 #
 # Code correctness is checked by ci.yml, which does not depend on any of this.
 
@@ -53,6 +60,10 @@ jobs:
 
   deploy:
     needs: build
+    # See the note at the top: only the default branch is allowed to deploy
+    # unless the environment says otherwise, so a feature branch deploys only
+    # on an explicit manual run.
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
