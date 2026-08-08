@@ -5,6 +5,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { T, resetTuning } from '../src/config/tuning';
+import { angleDelta } from '../src/core/math';
 import { FIXED_DT } from '../src/core/loop';
 import { createInput, type InputState } from '../src/physics/types';
 import { vehicleStep } from '../src/physics/vehicleStep';
@@ -222,6 +223,122 @@ describe('jumping', () => {
     expect(apex).toBeGreaterThan(1.5);
     expect(apex).toBeLessThan(6);
     expect(car.onGround).toBe(true); // and it comes back down
+  });
+});
+
+/**
+ * Nose-first into the barrier, gas held. The wall cancels the forward speed
+ * every step, so this is the state a seven-year-old actually gets into: parked
+ * against the rail, foot down, going nowhere.
+ */
+function wedgeIntoWall(seconds = 2.5) {
+  const track = new TrackRuntime(jungle01, 3);
+  const car = createVehicleState(lightning, 0, true);
+
+  // Middle of the start straight, turned 90° so the car drives at the wall
+  // rather than along it.
+  const START_S = 0.06;
+  const spot = track.worldAt(START_S, 0);
+  placeVehicle(car, spot.x, spot.y, spot.z, track.spline.headingAt(START_S) - Math.PI / 2);
+  track.project(car);
+
+  const inp = createInput();
+  inp.throttle = 1;
+  for (let i = 0; i < Math.round(seconds / FIXED_DT); i++) {
+    vehicleStep(car, lightning.handling, inp, track, FIXED_DT);
+  }
+
+  return { track, car, inp };
+}
+
+/** Runs the sim on for `seconds` with whatever input is currently set. */
+function run(
+  ctx: ReturnType<typeof wedgeIntoWall>,
+  seconds: number,
+): ReturnType<typeof wedgeIntoWall> {
+  for (let i = 0; i < Math.round(seconds / FIXED_DT); i++) {
+    vehicleStep(ctx.car, lightning.handling, ctx.inp, ctx.track, FIXED_DT);
+  }
+  return ctx;
+}
+
+describe('stuck against a wall', () => {
+  it('really does end up pinned there', () => {
+    const { track, car } = wedgeIntoWall();
+    const limit = track.halfWidthAt(car.s) - car.radius * 0.5;
+
+    expect(Math.abs(car.u)).toBeGreaterThan(limit - 0.5);
+    // Going nowhere: the barrier eats the throttle as fast as it is applied.
+    expect(Math.hypot(car.vel.x, car.vel.z)).toBeLessThan(5);
+  });
+
+  it('can still steer out of it, which is the whole point', () => {
+    // Regression: steering authority faded with forward speed, and a car
+    // buried in a wall HAS no forward speed — so the one input that could free
+    // it was the one the wall had already taken away. Gas plus full lock left
+    // the car sitting there, and reverse was the only way out.
+    const ctx = wedgeIntoWall();
+    const stuckYaw = ctx.car.yaw;
+    const stuckX = ctx.car.pos.x;
+    const stuckZ = ctx.car.pos.z;
+
+    // Full lock, gas still down — exactly what a kid does.
+    ctx.inp.steer = 1;
+    run(ctx, 1.2);
+    expect(Math.abs(angleDelta(stuckYaw, ctx.car.yaw))).toBeGreaterThan(0.8);
+
+    // ... and having turned, it drives off under its own throttle.
+    run(ctx, 0.8);
+    expect(Math.hypot(ctx.car.pos.x - stuckX, ctx.car.pos.z - stuckZ)).toBeGreaterThan(10);
+    expect(Math.hypot(ctx.car.vel.x, ctx.car.vel.z)).toBeGreaterThan(8);
+  });
+
+  it('turns both ways', () => {
+    const right = wedgeIntoWall();
+    const rightStart = right.car.yaw;
+    right.inp.steer = 1;
+    run(right, 1.0);
+
+    const left = wedgeIntoWall();
+    const leftStart = left.car.yaw;
+    left.inp.steer = -1;
+    run(left, 1.0);
+
+    const turnedRight = angleDelta(rightStart, right.car.yaw);
+    const turnedLeft = angleDelta(leftStart, left.car.yaw);
+    expect(Math.sign(turnedRight)).toBe(-Math.sign(turnedLeft));
+    expect(Math.abs(turnedRight)).toBeGreaterThan(0.5);
+    expect(Math.abs(turnedLeft)).toBeGreaterThan(0.5);
+  });
+
+  it('is off by default-tuning value pivotSteer = 0', () => {
+    // The knob is a knob: a game director can put the old behaviour back.
+    T.car.pivotSteer = 0;
+    T.car.wallRelease = 0;
+
+    const ctx = wedgeIntoWall();
+    const stuckYaw = ctx.car.yaw;
+    ctx.inp.steer = 1;
+    run(ctx, 1.2);
+
+    expect(Math.abs(angleDelta(stuckYaw, ctx.car.yaw))).toBeLessThan(0.2);
+  });
+
+  it('does not let a stopped car pirouette in the middle of the road', () => {
+    // The pivot floor must not turn into free on-the-spot spinning: with no
+    // throttle and no wall, a stationary car still ignores the wheel.
+    const track = new TrackRuntime(jungle01, 3);
+    const car = createVehicleState(lightning, 0, true);
+    const spot = track.worldAt(0.06, 0);
+    placeVehicle(car, spot.x, spot.y, spot.z, track.spline.headingAt(0.06));
+    track.project(car);
+
+    const inp = createInput();
+    inp.steer = 1;
+    const startYaw = car.yaw;
+    for (let i = 0; i < 90; i++) vehicleStep(car, lightning.handling, inp, track, FIXED_DT);
+
+    expect(Math.abs(angleDelta(startYaw, car.yaw))).toBeLessThan(0.05);
   });
 });
 

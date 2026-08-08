@@ -118,14 +118,34 @@ export function vehicleStep(
     // Authority falls off with speed. THE kid-friendliness knob: spinning out
     // on a straight becomes impossible while the hairpin stays sharp.
     const authority = 1 - speedRatio + C.steerHiScale * speedRatio;
+
+    // Steering fades out below `steerMinSpd` so the car cannot pirouette on the
+    // spot. That fade is also what used to make a barrier a trap: nose into the
+    // wall, the wall cancels the forward speed every step, `fadeIn` reads that
+    // as "stopped" and takes the steering away — so there is no input left that
+    // frees the car, and reversing is the only way out. A pinned or stalled car
+    // therefore keeps a floor of PIVOT authority: it can always turn itself
+    // away from what it is stuck on. Cruising slowly is unaffected, because the
+    // floor only applies when the wall is holding the car or the player is
+    // asking for movement it is not getting.
     const fadeIn = clamp(absVf / C.steerMinSpd, 0, 1);
+    const stalled = v.wallContact || inp.throttle > 0 || inp.brake > 0;
+    const lowSpeed = stalled ? Math.max(fadeIn, C.pivotSteer) : fadeIn;
+
+    // Reversing inverts the wheel, as in a real car — but only with the gas
+    // off. A car bouncing off a barrier is briefly travelling backwards on
+    // nearly every frame, and letting that flip the steering made the wheel
+    // fight itself: the nose swung one way, then the other, and the car never
+    // got round. On the gas, the wheel always points the nose.
+    const reversing = vf < -0.5 && inp.throttle === 0;
+
     yawRate =
       C.steerRate *
       h.steerMul *
       inp.steer *
       authority *
-      fadeIn *
-      (vf < -0.5 ? -1 : 1) *
+      lowSpeed *
+      (reversing ? -1 : 1) *
       (v.drifting ? C.driftYawMul : 1) *
       (v.mega ? 1.12 : 1);
   } else {
@@ -288,7 +308,15 @@ export function vehicleStep(
   // Soft walls only while grounded or low: yanking a car sideways mid-flight
   // after a big jump over the rails looks broken.
   if (!v.flying && (v.onGround || v.pos.y < track.roadHeight(v.s, v.u) + 4)) {
-    result.scraped = track.resolveBounds(v, C.wallScrub, C.wallBounce);
+    result.scraped = track.resolveBounds(
+      v,
+      C.wallScrub,
+      C.wallBounce,
+      C.wallRelease,
+      C.wallReleaseSpd,
+    );
+  } else {
+    v.wallContact = false;
   }
 
   /* ---------------------------------------------------------- cosmetics --- */

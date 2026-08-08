@@ -21,6 +21,10 @@ export const RANGES: Record<string, RangeDef> = {
   'car.jumpV': { min: 3, max: 34, step: 0.5 },
   'car.steerRate': { min: 0.5, max: 6, step: 0.05 },
   'car.steerHiScale': { min: 0.05, max: 1, step: 0.01 },
+  // 0 restores the old behaviour: no turning at all once you are stopped.
+  'car.pivotSteer': { min: 0, max: 1, step: 0.05 },
+  'car.wallRelease': { min: 0, max: 6, step: 0.1 },
+  'car.wallReleaseSpd': { min: 0, max: 10, step: 0.5 },
   'car.gripLat': { min: 1, max: 26, step: 0.25 },
   'car.gripDrift': { min: 0.2, max: 12, step: 0.1 },
   'car.driftYawMul': { min: 1, max: 3.5, step: 0.05 },

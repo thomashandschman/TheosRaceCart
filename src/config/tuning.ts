@@ -69,6 +69,13 @@ export const DEFAULT_TUNING = {
      */
     steerHiScale: 0.42,
     steerMinSpd: 3.5, // below this, steering fades out (no pivoting on the spot)
+    /**
+     * ... except when the car is stalled and the player is clearly asking it to
+     * move — nose buried in a barrier, or held still on the gas. Fraction of
+     * low-speed steering authority kept in that case, so a wedged car can
+     * always turn its way out. Set to 0 for the old "no pivoting ever" feel.
+     */
+    pivotSteer: 0.55,
 
     gripLat: 11.0, // lateral velocity kill rate while gripping
     gripDrift: 3.0, // ... while drifting. Ratio ~3.7x = visible, controllable slide
@@ -101,6 +108,11 @@ export const DEFAULT_TUNING = {
     mass: 1,
     wallScrub: 0.94, // speed kept when scraping a soft wall
     wallBounce: 1.6,
+    /** Shove back onto the road, in m/s, given to a car that has come to rest
+     *  against a barrier. Only fires below `wallReleaseSpd`, so it never
+     *  disturbs a car scraping along the rail at speed. */
+    wallRelease: 1.6,
+    wallReleaseSpd: 2.5,
   },
 
   ramp: {
