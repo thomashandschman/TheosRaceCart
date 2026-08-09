@@ -58,7 +58,8 @@ export class ChaseCamera {
 
     const fwdX = -Math.sin(car.yaw);
     const fwdZ = -Math.cos(car.yaw);
-    const speed = Math.abs(car.vel.x * fwdX + car.vel.z * fwdZ);
+    const fwdSpeed = car.vel.x * fwdX + car.vel.z * fwdZ;
+    const speed = Math.abs(fwdSpeed);
     const ratio = clamp(speed / T.car.maxSpeed, 0, 1);
 
     // --- heading ---
@@ -77,9 +78,13 @@ export class ChaseCamera {
     this.camera.position.y = Math.max(this.camera.position.y, renderY + 0.9);
 
     // --- look-ahead: aim at where we will BE. Using the travel direction
-    //     rather than the heading keeps the corner in frame during a drift ---
-    const ahead = C.lookAhead + C.lookAheadSpeedMul * speed;
-    if (car.vel.x * car.vel.x + car.vel.z * car.vel.z > 4) {
+    //     rather than the heading keeps the corner in frame during a drift.
+    //     Never in reverse, though: there the travel direction points at the
+    //     camera, dragging the look target under it and pitching the view
+    //     into the ground. Keep looking out over the nose instead ---
+    const reversing = fwdSpeed < -0.5;
+    const ahead = C.lookAhead + C.lookAheadSpeedMul * (reversing ? 0 : speed);
+    if (!reversing && car.vel.x * car.vel.x + car.vel.z * car.vel.z > 4) {
       _dir.set(car.vel.x, 0, car.vel.z).normalize();
     } else {
       _dir.set(fwdX, 0, fwdZ);
