@@ -1,5 +1,6 @@
 import { isStandalone } from '../../pwa/ios';
 import { bigButton, createScreen, heading, paragraph, subheading, type ScreenHandle } from '../../ui/screens';
+import { ELEMENTS } from '../../vehicles/VehicleDef';
 import type { GameContext } from '../Game';
 import type { GameState } from '../StateMachine';
 import { TrackSelectState } from './TrackSelectState';
@@ -18,6 +19,7 @@ export class MenuState implements GameState {
     el.append(
       heading('MEGA RACERS'),
       subheading('Landen auf einer Wolke'),
+      mascots(),
       bigButton('LOS GEHT’S!', () => {
         this.ctx.go((c) => new TrackSelectState(c));
       }),
@@ -33,6 +35,22 @@ export class MenuState implements GameState {
     this.screen?.remove();
     this.screen = null;
   }
+}
+
+/**
+ * The four element emojis bobbing under the title, each on its own beat.
+ * Built from the element registry, so a fifth element shows up here for free.
+ */
+function mascots(): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'menu-mascots';
+  Object.values(ELEMENTS).forEach((element, i) => {
+    const span = document.createElement('span');
+    span.textContent = element.emoji;
+    span.style.animationDelay = `${i * 0.22}s`;
+    wrap.appendChild(span);
+  });
+  return wrap;
 }
 
 function installHint(): HTMLElement {

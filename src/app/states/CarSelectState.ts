@@ -5,6 +5,8 @@ import { VEHICLES } from '../../vehicles/registry';
 import {
   bigButton,
   createScreen,
+  cssHex,
+  cssRgba,
   heading,
   paragraph,
   subheading,
@@ -32,6 +34,7 @@ export class CarSelectState implements GameState {
     el.append(heading('Wähle dein Auto'), subheading(`${track.emoji} ${track.nameDe}`));
 
     const blurb = paragraph('');
+    blurb.classList.add('blurb');
     const grid = document.createElement('div');
     grid.className = 'car-grid';
 
@@ -51,7 +54,11 @@ export class CarSelectState implements GameState {
       const tile = document.createElement('button');
       tile.type = 'button';
       tile.className = 'car-tile';
-      tile.style.setProperty('--tile-color', `#${element.color.toString(16).padStart(6, '0')}`);
+      // Full-strength colour for the selection ring, a low-alpha wash so the
+      // car wears its element all the time, and --i staggers the entrance.
+      tile.style.setProperty('--tile-color', cssHex(element.color));
+      tile.style.setProperty('--tile-tint', cssRgba(element.color, 0.26));
+      tile.style.setProperty('--i', String(index));
 
       const emoji = document.createElement('span');
       emoji.className = 'car-emoji';
