@@ -5,6 +5,7 @@
 import { T } from '../config/tuning';
 import { isDebugEnabled, tickDebug } from '../core/debug';
 import { startLoop, type LoopHandle } from '../core/loop';
+import { attachGamepad, type GamepadHandle } from '../input/Gamepad';
 import { attachKeyboard, type KeyboardHandle } from '../input/Keyboard';
 import { TouchControls } from '../input/TouchControls';
 import {
@@ -41,6 +42,7 @@ export interface GameContext {
   input: InputState;
   touch: TouchControls;
   keyboard: KeyboardHandle;
+  gamepad: GamepadHandle;
   machine: StateMachine;
   perf: PerfGovernor;
   loop: LoopHandle;
@@ -102,6 +104,13 @@ export function startGame(options: GameOptions): GameContext {
     { zone: el('drive'), knob: el('drive-knob') },
   );
   const keyboard = attachKeyboard(input);
+  const gamepad = attachGamepad(input);
+
+  // A pad is invisible to the browser until it is pressed, so "is it even
+  // seeing my controller?" is otherwise unanswerable from the phone itself.
+  // Outside a race the HUD is hidden and this toast simply goes unseen, which
+  // is the right amount of noise for something that needs saying once.
+  gamepad.onEngage(() => hud.toast('🎮 CONTROLLER!', '#7de23a'));
 
   const ctx: GameContext = {
     renderer,
@@ -112,6 +121,7 @@ export function startGame(options: GameOptions): GameContext {
     input,
     touch,
     keyboard,
+    gamepad,
     machine,
     perf,
     loop: undefined as unknown as LoopHandle, // assigned just below
@@ -141,17 +151,43 @@ export function startGame(options: GameOptions): GameContext {
     steeringInvert: () => loadSteeringInvert(),
   };
 
+  /** Only written when it changes; this runs every frame. */
+  let hudShowsPad = false;
+
   const loop = startLoop({
     fixed(dt) {
       machine.fixed(dt);
     },
     render(alpha, dt) {
       machine.flush();
-      // Touch first, keyboard second: the touch schemes write `steer`,
+
+      // A pad that has been used owns the car OUTRIGHT: the touch schemes are
+      // not updated at all while it does. Axis ownership alone is not enough
+      // here, because tilt steering writes `steer` from the device's angle every
+      // single frame — and a phone clamped into a controller tilts with the
+      // player's hands, so leaving it running means the rig fights the stick.
+      // Hiding the on-screen controls is the other half of the same decision,
+      // see styles.css.
+      //
+      // The switchover is handled BEFORE the pad is read, i.e. one frame after
+      // it engaged, which is deliberate: `touch.release()` writes zeros, and
+      // running it after `gamepad.update` would blank what the pad just asked
+      // for on that one frame.
+      if (gamepad.engaged() !== hudShowsPad) {
+        hudShowsPad = gamepad.engaged();
+        options.hud.classList.toggle('gamepad', hudShowsPad);
+        // A finger can be mid-press when the button under it is hidden, and
+        // `pointercancel` is not guaranteed for that. Without this the car
+        // jumps forever on a control nobody can see.
+        if (hudShowsPad) touch.release();
+      }
+
+      // Touch first, then pad, then keyboard: the touch schemes write `steer`,
       // `throttle` and `brake` unconditionally (they have to, to spring back to
-      // neutral), so the keyboard has to get the last word when it is being
+      // neutral), so whatever comes after gets the last word when it is being
       // used. On a phone `keyboard.active()` is never true.
-      touch.update(dt);
+      if (!hudShowsPad) touch.update(dt);
+      gamepad.update(dt);
       keyboard.update(dt);
       machine.update(alpha, dt);
       if (!renderer.isContextLost()) {
@@ -177,9 +213,13 @@ export function startGame(options: GameOptions): GameContext {
   });
 
   // Any pause caused by backgrounding must also drop held controls, or the car
-  // is still flat out when the player comes back.
+  // is still flat out when the player comes back. The pad is re-read on the
+  // first frame after resuming, so a trigger genuinely still held stays held.
   loop.onPauseChange((paused) => {
-    if (paused) resetInput(input);
+    if (paused) {
+      gamepad.release();
+      resetInput(input);
+    }
   });
 
   renderer.onContextLost(() => {
