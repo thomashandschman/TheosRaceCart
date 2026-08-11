@@ -566,6 +566,137 @@ if (hasRecentre) {
 await page.getByText('WEITER FAHREN').click();
 await page.waitForTimeout(300);
 
+// --- controller: a Bluetooth pad takes the car over --------------------------
+//
+// This runs in the TILT race on purpose. Tilt is the scheme a pad conflicts
+// with: it writes `steer` from the device's angle every single frame, and a
+// phone clamped into a controller tilts with the player's hands — so the rig
+// steers against the stick unless the touch schemes genuinely stand down. Axis
+// ownership alone would not fix that, which is why engaging a pad skips
+// `touch.update` altogether. That is what the stick-vs-tilt check below pins.
+//
+// Playwright has no gamepad support, so `navigator.getGamepads` is replaced
+// with a live fake. The game re-polls it every frame, exactly as it does on a
+// phone, so nothing about the code under test changes.
+const PAD_A = 0;
+const PAD_RT = 7;
+const PAD_START = 9;
+
+await page.evaluate(() => {
+  window.__pad = {
+    connected: true,
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+  };
+  Object.defineProperty(navigator, 'getGamepads', {
+    configurable: true,
+    writable: true,
+    value: () =>
+      window.__pad.connected
+        ? [
+            {
+              id: 'Fake Pad (STANDARD GAMEPAD)',
+              index: 0,
+              connected: true,
+              mapping: 'standard',
+              timestamp: performance.now(),
+              axes: window.__pad.axes,
+              buttons: window.__pad.buttons,
+            },
+          ]
+        : [],
+  });
+});
+
+/** Mutates the fake pad in place. `press` is index -> 0..1. */
+const padSet = async (patch) => {
+  await page.evaluate((p) => {
+    if (p.axis0 !== undefined) window.__pad.axes[0] = p.axis0;
+    if (p.connected !== undefined) window.__pad.connected = p.connected;
+    for (const [index, raw] of Object.entries(p.press ?? {})) {
+      const value = Number(raw);
+      window.__pad.buttons[Number(index)] = { pressed: value > 0, touched: value > 0, value };
+    }
+  }, patch);
+  await page.waitForTimeout(250);
+};
+
+const padHudHidden = () =>
+  page.evaluate(() => ({
+    flagged: !!document.getElementById('hud')?.classList.contains('gamepad'),
+    steer: !!document.getElementById('steer')?.checkVisibility(),
+    lever: !!document.getElementById('drive')?.checkVisibility(),
+    pause: !!document.getElementById('btn-pause')?.checkVisibility(),
+    speed: !!document.getElementById('speed-num')?.checkVisibility(),
+  }));
+
+// A pad is invisible to the browser until it is pressed — which is a privacy
+// rule, not a quirk to work around. So nothing may change yet.
+const beforeUse = await padHudHidden();
+const modeBeforePad = (await sample()).mode;
+note(
+  !beforeUse.flagged && beforeUse.steer && beforeUse.lever && modeBeforePad === 'tilt',
+  'a connected but untouched pad changes nothing',
+  `mode ${modeBeforePad}`,
+);
+
+await padSet({ press: { [PAD_A]: 1 } });
+await padSet({ press: { [PAD_A]: 0 } });
+const afterUse = await padHudHidden();
+note((await sample()).mode === 'pad', 'the first button press hands the car to the pad');
+note(
+  afterUse.flagged && !afterUse.steer && !afterUse.lever,
+  'the touch controls go away once the pad is driving',
+);
+// The way out of a race, and the readouts, are not controls — they stay.
+note(afterUse.pause && afterUse.speed, 'the pause button and the readouts stay');
+
+// THE conflict this whole design exists for: the phone is rolled to demand a
+// right turn while the stick asks for left. The stick has to win outright.
+await tiltTo(45);
+await padSet({ axis0: -1 });
+const fighting = await sample();
+note(
+  fighting.steer < -0.5,
+  'the stick beats the tilted phone it is clamped into',
+  `steer ${fighting.steer}`,
+);
+
+await padSet({ axis0: 1 });
+note((await sample()).steer > 0.5, 'the stick steers right as well as left');
+
+await padSet({ axis0: 0 });
+await padSet({ press: { [PAD_RT]: 1 } });
+await page.waitForTimeout(1200);
+const driving = await sample();
+note(driving.vf > 5, 'the right trigger drives the car forwards', `vf ${driving.vf} km/h`);
+await padSet({ press: { [PAD_RT]: 0 } });
+
+// Start is the pad's way to the pause menu. Reaching past a grip for the one
+// button that leads out of a race is how a session ends in a reload.
+await padSet({ press: { [PAD_START]: 1 } });
+await padSet({ press: { [PAD_START]: 0 } });
+const paused = await page.locator('.screen.translucent').count();
+note(paused > 0, 'Start opens the pause menu');
+
+if (paused > 0) {
+  // And closes it again — the pad is still polled while the menu is up.
+  await padSet({ press: { [PAD_START]: 1 } });
+  await padSet({ press: { [PAD_START]: 0 } });
+  note(
+    (await page.locator('.screen.translucent').count()) === 0,
+    'Start closes it again, so the pad is never a one-way trip',
+  );
+}
+
+// A flat battery mid-race must hand everything straight back to the thumbs.
+await padSet({ connected: false });
+const afterDrop = await padHudHidden();
+note(
+  !afterDrop.flagged && afterDrop.steer && afterDrop.lever && (await sample()).mode === 'tilt',
+  'the touch controls come back if the pad disconnects',
+);
+
 // Put it back, so the run leaves the default in place.
 await page.evaluate(() => {
   localStorage.setItem('megaracers.steering.v1', 'buttons');

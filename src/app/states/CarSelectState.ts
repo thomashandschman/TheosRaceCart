@@ -22,6 +22,7 @@ import { TrackSelectState } from './TrackSelectState';
 export class CarSelectState implements GameState {
   readonly name = 'carSelect';
   private screen: ScreenHandle | null = null;
+  private unsubscribePad: (() => void) | null = null;
 
   constructor(private readonly ctx: GameContext) {}
 
@@ -199,9 +200,24 @@ export class CarSelectState implements GameState {
     steerRow.appendChild(invertButton);
     steerRow.appendChild(permissionButton);
 
+    /**
+     * A controller cannot be offered as a fourth mode next to Tasten / Neigen /
+     * Wischen, however much it belongs there: the browser hides a pad until it
+     * has been pressed, so at the moment this screen is built the game genuinely
+     * cannot know whether one exists. Saying so once it does is the most that
+     * can honestly be shown — and it is worth showing, because the three
+     * on-screen modes stop meaning anything as soon as a pad takes over.
+     */
+    const padHint = paragraph('🎮 Controller erkannt! Stick lenkt, rechter Trigger gibt Gas.');
+    padHint.classList.add('pad-hint');
+    const syncPadHint = () => padHint.classList.toggle('hidden', !this.ctx.gamepad.engaged());
+    this.unsubscribePad = this.ctx.gamepad.onEngage(syncPadHint);
+    syncPadHint();
+
     el.append(
       steerRow,
       steerHint,
+      padHint,
       bigButton('RENNEN STARTEN', () => {
         // Last catch: a returning player whose tilt choice was remembered never
         // taps a steering button, so this is the only gesture left to ask from.
@@ -235,6 +251,8 @@ export class CarSelectState implements GameState {
   }
 
   exit(): void {
+    this.unsubscribePad?.();
+    this.unsubscribePad = null;
     this.screen?.remove();
     this.screen = null;
   }

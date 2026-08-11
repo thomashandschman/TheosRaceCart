@@ -66,6 +66,9 @@ export const RANGES: Record<string, RangeDef> = {
   'input.driveDeadzone': { min: 0, max: 0.4, step: 0.01 },
   'input.driveFullThrow': { min: 0.3, max: 1, step: 0.02 },
   'input.driveReturn': { min: 2, max: 40, step: 0.5 },
+  'input.padStickDeadzone': { min: 0, max: 0.5, step: 0.01 },
+  'input.padStickFullLock': { min: 0.4, max: 1, step: 0.02 },
+  'input.padTriggerDeadzone': { min: 0, max: 0.5, step: 0.01 },
 };
 
 /** Sections the panel shows first — the ones a game director actually wants. */

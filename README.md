@@ -71,6 +71,42 @@ Das Fahrgefühl aller drei Varianten ist im Tuning-Panel unter 🕹️ **Steueru
 etwa wie schnell der Lenkeinschlag bei Tastendruck aufbaut, oder wie viel Neigung vollem
 Einschlag entspricht.
 
+### Mit Bluetooth-Controller 🎮
+
+Ein Controller, der mit dem iPhone gekoppelt ist, funktioniert einfach — in Safari **und**
+in der installierten App. Es muss nichts eingestellt werden: **beim ersten Knopfdruck**
+übernimmt der Controller das Auto, die Bildschirmknöpfe verschwinden, und im Rennen
+erscheint kurz „🎮 CONTROLLER!".
+
+| Am Controller | Im Spiel |
+| --- | --- |
+| **Linker Stick** links/rechts | Lenken, stufenlos |
+| **Steuerkreuz** links/rechts | Lenken wie mit den Bildschirmtasten |
+| **RT** (rechter Trigger), Steuerkreuz ▲ | Vorwärts — analog, halb gedrückt ist halb Gas |
+| **LT** (linker Trigger), **B**, Steuerkreuz ▼ | Bremsen und rückwärts |
+| **A** oder **RB** | SPRUNG |
+| **X** oder **LB** | ANGRIFF |
+| **Y** | MEGA |
+| **Start** oder **Select** | Pause-Menü (öffnet *und* schließt) |
+
+Jede Aktion hat absichtlich mehr als einen Knopf: ein Kind mit einem Controller in der
+Hand drückt alles einmal, um zu sehen was passiert.
+
+**Was der Controller nicht macht:** die Menüs. Streckenwahl, Autowahl und das Pause-Menü
+werden angetippt — beim Handy in einer Controller-Halterung ist der Bildschirm ja erreichbar.
+Nur ⏸ und die Anzeigen (Runde, Platz, Tempo, Leben) bleiben im Rennen sichtbar, damit ein
+leerer Controller-Akku niemanden im Rennen festsitzen lässt.
+
+Empfehlung fürs iPhone: **8BitDo Ultimate Mobile** oder **GameSir G8 Plus** (Halterung fürs
+Handy, kleinere Hände kommen gut zurecht), oder ein **Xbox Wireless Controller** — der wird
+von iOS bestens unterstützt, ist aber groß und braucht eine separate Handy-Halterung.
+**Vibration gibt es nicht**: Safari unterstützt keine Rumble-Motoren, das Feedback bleibt
+Bild und Ton.
+
+Die Empfindlichkeit von Stick und Trigger steht im Tuning-Panel unter 🕹️ **Steuerung**
+(`padStickDeadzone`, `padStickFullLock`, `padTriggerDeadzone`) — nützlich bei einem
+ausgelutschten Stick, der von allein zieht.
+
 ---
 
 ## Für den Game Director 🎮

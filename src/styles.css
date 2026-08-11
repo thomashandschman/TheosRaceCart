@@ -79,6 +79,21 @@
   user-select: none;
 }
 
+/* --- a controller is driving ----------------------------------------------
+   Set by Game.ts the moment a pad is actually used. Every touch control goes
+   away: with the phone clamped into a controller they are behind a grip, and a
+   lever the thumb cannot reach is worse than no lever — it covers the track and
+   still reads as something that ought to work.
+
+   What stays is everything that is only ever READ: lap, place, speed, health,
+   toasts, the countdown. ⏸ stays too, because it is the way out of a race and
+   Start is an alternative to it, not a replacement — a pad going flat mid-race
+   must not strand anyone. */
+#hud.gamepad #steer,
+#hud.gamepad #pad {
+  display: none;
+}
+
 #hud-top {
   position: absolute;
   top: calc(var(--sa-t) + 8px);
@@ -1414,6 +1429,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Shown on the car-select screen once a controller has been pressed. Full
+   opacity and in the "ready" green, because it contradicts the three steering
+   buttons sitting right above it and has to win that argument. */
+.pad-hint {
+  opacity: 1;
+  font-weight: 800;
+  color: #7de23a;
 }
 
 /* Install hint (iOS has no beforeinstallprompt, so we draw our own).

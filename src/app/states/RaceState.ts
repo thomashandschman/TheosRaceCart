@@ -85,6 +85,8 @@ export class RaceState implements GameState {
   private playerPosition = 1;
   private bestAirTime = 0;
   private unsubscribes: (() => void)[] = [];
+  /** Start / Select on a controller — the pad's equivalent of the ⏸ button. */
+  private unsubscribePadPause: (() => void) | null = null;
   private unlockAudio = () => {
     this.audio.unlock();
   };
@@ -165,6 +167,12 @@ export class RaceState implements GameState {
     this.pauseButton?.addEventListener('pointerup', this.onPauseTap);
     window.addEventListener('keydown', this.onKeyDown);
 
+    // A phone clamped into a controller can still be tapped, but reaching past
+    // a grip for the one button that leads out of a race is exactly the kind of
+    // thing that ends in a reload. The pad is polled in `render`, which keeps
+    // running while this state is paused, so Start closes the menu again too.
+    this.unsubscribePadPause = ctx.gamepad.onPause(() => this.togglePause());
+
     ctx.hud.setVisible(true);
     ctx.hud.setAttackReady(false, 0);
     ctx.hud.setMegaReady(false);
@@ -185,7 +193,8 @@ export class RaceState implements GameState {
         `s ${p.s.toFixed(3)} u ${p.u.toFixed(1)} ` +
         `${p.onGround ? 'ground' : 'AIR'}${p.drifting ? ' drift' : ''}` +
         `${p.mega ? ' MEGA' : ''}\n` +
-        `steer ${ctx.input.steer.toFixed(2)} (${ctx.steeringMode()})\n` +
+        `steer ${ctx.input.steer.toFixed(2)} ` +
+        `(${ctx.gamepad.engaged() ? 'pad' : ctx.steeringMode()})\n` +
         `y ${p.pos.y.toFixed(2)} gy ${p.groundY.toFixed(2)} vy ${p.vel.y.toFixed(2)}\n` +
         `lap ${p.lap + 1} cp ${p.nextCheckpoint} hp ${p.health.toFixed(0)}`
       );
@@ -287,6 +296,9 @@ export class RaceState implements GameState {
     this.paused = true;
     // Whatever fingers were on the pedals are not on them any more.
     ctx.touch.release();
+    // A held trigger IS still held, so the pad re-asserts it on the next poll —
+    // harmless while the simulation is frozen, and correct on the way out.
+    ctx.gamepad.release();
     resetInput(ctx.input);
     this.audio.stopAll();
 
@@ -462,8 +474,10 @@ export class RaceState implements GameState {
     this.track.update(dt, T_ramp.movingRise, T_ramp.movingHold, T_ramp.movingFall, T_ramp.movingHeight);
 
     // Latch input edges exactly once per fixed step, so a tap between two steps
-    // produces exactly one jump.
+    // produces exactly one jump. Touch goes first because it ASSIGNS the three
+    // latches; the other two OR into them.
     this.ctx.touch.beginFixedStep();
+    this.ctx.gamepad.beginFixedStep();
     this.ctx.keyboard.beginFixedStep();
 
     for (let i = 0; i < this.vehicles.length; i++) {
@@ -513,6 +527,7 @@ export class RaceState implements GameState {
     }
 
     this.ctx.touch.endFixedStep();
+    this.ctx.gamepad.endFixedStep();
     this.ctx.keyboard.endFixedStep();
   }
 
@@ -705,6 +720,8 @@ export class RaceState implements GameState {
     window.removeEventListener('keydown', this.onKeyDown);
     this.pauseButton?.removeEventListener('pointerup', this.onPauseTap);
     this.pauseButton = null;
+    this.unsubscribePadPause?.();
+    this.unsubscribePadPause = null;
     for (const unsubscribe of this.unsubscribes) unsubscribe();
     this.unsubscribes.length = 0;
     clearEvents();

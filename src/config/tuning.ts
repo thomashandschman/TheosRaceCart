@@ -61,6 +61,18 @@ export const DEFAULT_TUNING = {
     /** Drive lever: how fast it springs back to neutral once let go, per
      *  second. Fast: letting go has to mean the car stops driving. */
     driveReturn: 18,
+
+    /** Controller: slop around the stick's centre. A worn or drifting stick
+     *  needs more — and note that stick drift past this band counts as input,
+     *  so it is also what stops a drifting pad from hiding the touch HUD. */
+    padStickDeadzone: 0.14,
+    /** Controller: deflection that already means full lock. Below 1 for the
+     *  same reason as `driveFullThrow` — shoving the stick over must give
+     *  everything without needing to find the exact rim. */
+    padStickFullLock: 0.9,
+    /** Controller: trigger travel that does nothing, so a finger resting on
+     *  the trigger does not creep the car forward. */
+    padTriggerDeadzone: 0.06,
   },
 
   car: {
