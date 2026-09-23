@@ -36,6 +36,7 @@ export function createVehicleState(def: VehicleDef, slot: number, isPlayer: bool
     driftCharge: 0,
     boostTimer: 0,
     surfaceBoost: 0,
+    wallContact: false,
 
     s: 0,
     u: 0,
@@ -102,6 +103,7 @@ export function placeVehicle(
   state.drifting = false;
   state.driftCharge = 0;
   state.boostTimer = 0;
+  state.wallContact = false;
   // Force a full spline scan: this is a teleport, so the incremental hint from
   // the previous position is meaningless.
   state.splineHint = -1;

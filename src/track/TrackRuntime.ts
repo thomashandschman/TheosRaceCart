@@ -293,10 +293,22 @@ export class TrackRuntime {
    *
    * Only applied while grounded or low: yanking a car sideways in mid-air after
    * a big jump over the rails looks broken. Let them fly out and curve back.
+   *
+   * `release` is the anti-wedge half: a car that has come to rest with its nose
+   * in the barrier gets a small shove back onto the road. It is gated on
+   * `releaseSpd` so it only ever touches a car that has actually stopped —
+   * nudging one that is scraping past at racing speed would change the line.
    */
-  resolveBounds(v: VehicleState, scrub: number, bounce: number): number {
+  resolveBounds(
+    v: VehicleState,
+    scrub: number,
+    bounce: number,
+    release = 0,
+    releaseSpd = 0,
+  ): number {
     const limit = this.halfWidthAt(v.s) - v.radius * 0.5;
     const over = Math.abs(v.u) - limit;
+    v.wallContact = over > 0;
     if (over <= 0) return 0;
 
     const sample = this.spline.sample(v.s);
@@ -322,6 +334,15 @@ export class TrackRuntime {
     const k = 1 - (1 - scrub) * severity;
     v.vel.x *= k;
     v.vel.z *= k;
+
+    // Anti-wedge. Driving head-on into a barrier leaves the car with its speed
+    // cancelled every step, pinned there for as long as the gas is held. Give
+    // a stalled car a nudge back onto the road so it comes free instead of
+    // grinding, and so the steering fix has something to work with.
+    if (release > 0 && Math.hypot(v.vel.x, v.vel.z) < releaseSpd) {
+      v.vel.x -= rx * side * release;
+      v.vel.z -= rz * side * release;
+    }
 
     return Math.max(0, into);
   }

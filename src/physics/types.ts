@@ -98,6 +98,9 @@ export interface VehicleState {
   driftCharge: number;
   boostTimer: number;
   surfaceBoost: number;
+  /** True while the soft wall is holding the car in. Read by the steering
+   *  model so a car pinned against a barrier can still turn out of it. */
+  wallContact: boolean;
 
   /** Track-space position; see track/Spline.ts. */
   s: number;
